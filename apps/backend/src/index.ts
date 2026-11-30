@@ -26,6 +26,7 @@ import { initInsuranceAlertWorker } from "./jobs/insurance-alert.worker.js";
 import { initNoShowAutoCancelWorker } from "./jobs/noShowAutoCancel.worker.js";
 import { initNotificationWorker } from "./jobs/notification.worker.js";
 import { initCashShiftAutoCloseWorker } from "./jobs/cashShiftAutoClose.worker.js";
+import { initNextBookingAtRiskWorker } from "./jobs/nextBookingAtRisk.worker.js";
 import insuranceAlertRouter from "./routes/insurance-alert/insurance-alert.routes.js";
 import { hideFestivalPricing } from "./middlewares/hideFestivalPricing.middleware.js";
 import fs from "fs";
@@ -52,6 +53,7 @@ initInsuranceAlertWorker();
 initNoShowAutoCancelWorker();
 initNotificationWorker();
 initCashShiftAutoCloseWorker();
+initNextBookingAtRiskWorker();
 
 const app = express();
 

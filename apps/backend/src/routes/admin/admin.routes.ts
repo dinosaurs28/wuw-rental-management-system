@@ -72,6 +72,7 @@ import {
   GetFinanceDeposits,
   GetFinanceDiscountsRefunds,
 } from "../../controller/admin/financeReports.controller.js";
+import { GetWaiversReport } from "../../controller/admin/waiversReport.controller.js";
 // rpt-bookings
 import {
   GetBookingSummaryReport,
@@ -209,6 +210,8 @@ router.get("/dashboard/reports/finance/collections", AdminCheck, GetFinanceColle
 router.get("/dashboard/reports/finance/dues", AdminCheck, GetFinanceDues);
 router.get("/dashboard/reports/finance/deposits", AdminCheck, GetFinanceDeposits);
 router.get("/dashboard/reports/finance/discounts-refunds", AdminCheck, GetFinanceDiscountsRefunds);
+// Waived & discounted charges (Nov 30 2026): where money is forgiven, who gave it and why
+router.get("/dashboard/reports/finance/waivers", AdminCheck, GetWaiversReport);
 
 // rpt-fleet: Admin Reports 4.1–4.4, 5.1, 5.2, 6.1 (JSON, or CSV with export=csv) + vehicle expenses
 router.get("/dashboard/reports/fleet/utilization", AdminCheck, GetFleetUtilization);

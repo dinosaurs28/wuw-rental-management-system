@@ -55,10 +55,16 @@ export async function getManualOutForRentalIds(
 export const VEHICLE_STILL_OUT = "VEHICLE_STILL_OUT";
 /** 409: the car's status keeps it from being handed over (damage review, maintenance …). */
 export const VEHICLE_NOT_READY = "VEHICLE_NOT_READY";
+/**
+ * 409: handed over before the booked start, the car would run into another
+ * customer's booking (or a checkout / booking lock) that sits between now and
+ * this booking's start (Nov 30 2026).
+ */
+export const VEHICLE_BOOKED_BEFORE_START = "VEHICLE_BOOKED_BEFORE_START";
 
 export interface PickupRefusal {
   success: false;
-  code: typeof VEHICLE_STILL_OUT | typeof VEHICLE_NOT_READY;
+  code: typeof VEHICLE_STILL_OUT | typeof VEHICLE_NOT_READY | typeof VEHICLE_BOOKED_BEFORE_START;
   message: string;
 }
 
@@ -101,7 +107,67 @@ export function pickupRefusalFor(v: {
   };
 }
 
-type PickupDb = Pick<Prisma.TransactionClient, "bookingItem" | "vehicle">;
+type PickupDb = Pick<Prisma.TransactionClient, "bookingItem" | "vehicle" | "booking">;
+
+const IST_FMT = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/**
+ * Early handover (Nov 30 2026): a booking picked up before its booked start
+ * keeps its booked window, so between now and that start the car must not be
+ * promised to anyone else. Customers who booked "the same time tomorrow" by
+ * mistake were handed a car a day early — over another customer's booking.
+ * Refused when another booking, a live checkout or a booking lock blocks
+ * [now, startAt) (the booking rule, 3 h turnaround); staff swap to a free car.
+ */
+async function earlyHandoverRefusal(
+  vehicles: Array<{ id: number; regNo: string; publicId: string }>,
+  booking: { id: number; publicId: string; startAt: Date },
+  db: PickupDb,
+  now: Date,
+): Promise<PickupRefusal | null> {
+  if (booking.startAt.getTime() <= now.getTime() || vehicles.length === 0) return null;
+  // Dynamic: availabilityBatch imports this module
+  const { explainUnavailableVehicles } = await import("./availabilityBatch.js");
+  const reasons = await explainUnavailableVehicles(
+    vehicles.map((v) => v.id),
+    now,
+    booking.startAt,
+    new Map(vehicles.map((v) => [v.id, v.publicId])),
+    {
+      db: db as Prisma.TransactionClient,
+      includeHoldRows: true,
+      excludeBookingId: booking.id,
+      excludeHoldIds: new Set([booking.publicId]),
+      forStaff: true,
+      now,
+    },
+  );
+  for (const v of vehicles) {
+    const r = reasons.get(v.id);
+    // Out on another rental / hand-set Out for Rental: pickupRefusalFor says so
+    if (!r || r.code === "ON_RENT" || r.code === "OVERDUE_RENTAL" || r.code === "MANUAL_OUT_FOR_RENTAL") continue;
+    const starts = IST_FMT.format(booking.startAt);
+    const why =
+      r.code === "BOOKED"
+        ? `is booked by another customer from ${IST_FMT.format(r.startAt)}`
+        : r.code === "BOOKING_LOCKED"
+          ? `is locked by the branch manager from ${IST_FMT.format(r.effectiveStartAt)}`
+          : "is being booked by another customer";
+    return {
+      success: false,
+      code: VEHICLE_BOOKED_BEFORE_START,
+      message: `This booking starts ${starts}, and ${v.regNo} ${why} — before that. Swap to a free vehicle to hand it over now, or hand it over at the booked time.`,
+    };
+  }
+  return null;
+}
 
 /**
  * The first refusal (pickupRefusalFor) among `vehicleIds` for handing them over
@@ -116,7 +182,7 @@ export async function checkVehiclesReadyForPickup(
   if (vehicleIds.length === 0) return null;
   const vehicles = await db.vehicle.findMany({
     where: { id: { in: vehicleIds } },
-    select: { id: true, regNo: true, status: true },
+    select: { id: true, regNo: true, status: true, publicId: true },
     orderBy: { id: "asc" },
   });
   const rentals = await db.bookingItem.findMany({
@@ -133,5 +199,13 @@ export async function checkVehiclesReadyForPickup(
     });
     if (refusal) return refusal;
   }
-  return null;
+  // Not yet handed over (a retried completion is): an early handover must not
+  // cut into another customer's booking before this one starts
+  if (rentals.some((r) => r.bookingId === bookingId)) return null;
+  const booking = await db.booking.findUnique({
+    where: { id: bookingId },
+    select: { id: true, publicId: true, startAt: true },
+  });
+  if (!booking) return null;
+  return earlyHandoverRefusal(vehicles, booking, db, new Date());
 }

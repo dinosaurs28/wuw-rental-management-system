@@ -23,6 +23,7 @@ import {
   formatOverdueDuration,
   liveOverdueMinutes,
   liveReturnState,
+  nextBookingAtRiskText,
   telHref,
 } from "@/utils/overdueReturns";
 
@@ -276,6 +277,12 @@ function OverdueRow({ row, fetchedAt, now }: { row: OverdueReturn; fetchedAt: nu
         </span>
         {row.extensionPending && (
           <span className="text-[10px] font-medium text-blue-700">Extension pending</span>
+        )}
+        {nextBookingAtRiskText(row) && (
+          <span className="flex items-start gap-1.5 text-xs font-semibold text-red-700">
+            <AlertTriangle className="w-3 h-3 flex-shrink-0 mt-0.5" />
+            {nextBookingAtRiskText(row)}
+          </span>
         )}
       </div>
 

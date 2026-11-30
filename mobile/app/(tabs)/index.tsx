@@ -24,6 +24,8 @@ import { normalizeGroups } from '../../lib/vehicles';
 import CarCard from '../../components/cars/CarCard';
 import SearchCard, { type SearchQuery } from '../../components/cars/SearchCard';
 import { planParam } from '../../lib/monthlyPlan';
+import { fitPackageRange, initialPackageRange, packageRangeEnd } from '../../lib/packages';
+import { useBranchSchedule } from '../../hooks/useBranchSchedule';
 import TripTypePicker, { TRIP_TYPE_HINT } from '../../components/cars/TripTypePicker';
 import { useTripTypeStore } from '../../store/tripType';
 import Avatar from '../../components/ui/Avatar';
@@ -140,13 +142,30 @@ export default function Home() {
   const tripType = useTripTypeStore((s) => s.tripType);
   const setTripType = useTripTypeStore((s) => s.setTripType);
 
-  // Recommended rail — real availability for a default next-day window.
-  const today = new Date().toISOString().slice(0, 10);
-  const browseStart = useMemo(() => new Date(Date.now() + 86_400_000).toISOString(), [today]);
-  const browseEnd = useMemo(() => new Date(Date.now() + 2 * 86_400_000).toISOString(), [today]);
+  // Recommended rail and its "See all" — real availability for the same default
+  // window the search card starts from: pickup NOW (the next 5-minute mark,
+  // moved inside the branch's hours) + the default 1-day package. It used to be
+  // "now + 24 h": a customer who wanted a car now tapped See all, booked, and
+  // the booking was for the same time TOMORROW — for a car that could still be
+  // out on rent today (client, Nov 30 2026). Re-worked out every minute while
+  // the screen is focused; the query key moves with the 5-minute mark.
+  const { data: browseSchedule } = useBranchSchedule(selectedBranch?.publicId);
+  const [browseNow, setBrowseNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isFocused) return;
+    setBrowseNow(Date.now());
+    const timer = setInterval(() => setBrowseNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [isFocused]);
+  const browseRange = useMemo(() => {
+    const now = new Date(browseNow);
+    return fitPackageRange(initialPackageRange(null, null, now), { config: browseSchedule, now });
+  }, [browseNow, browseSchedule]);
+  const browseStart = browseRange.start.toISOString();
+  const browseEnd = packageRangeEnd(browseRange, 0, browseSchedule).toISOString();
 
   const { data: recommendedData, isLoading: recommendedLoading } = useQuery({
-    queryKey: ['vehicles', selectedBranch?.publicId ?? 'all', today, tripType ?? ''],
+    queryKey: ['vehicles', selectedBranch?.publicId ?? 'all', browseStart, browseEnd, tripType ?? ''],
     queryFn: () =>
       vehiclesApi.list({
         limit: 100,
@@ -161,6 +180,8 @@ export default function Home() {
       total: Number(res.data?.count ?? 0),
     }),
     staleTime: 30_000,
+    // Keep the cards while the window moves on to the next 5-minute mark
+    placeholderData: keepPreviousData,
     enabled: !!selectedBranch && !!tripType,
   });
   const recommended = recommendedData?.cards;

@@ -99,6 +99,7 @@ import { PaymentsCollectionsPage } from "./pages/admin/reports/finance/PaymentsC
 import { OutstandingDuesPage } from "./pages/admin/reports/finance/OutstandingDuesPage";
 import { SecurityDepositsPage } from "./pages/admin/reports/finance/SecurityDepositsPage";
 import { DiscountsRefundsPage } from "./pages/admin/reports/finance/DiscountsRefundsPage";
+import { WaiversReportPage } from "./pages/admin/reports/finance/WaiversReportPage";
 // rpt-fleet
 import { VehicleUtilizationPage } from "./pages/admin/reports/fleet/VehicleUtilizationPage";
 import { IdleVehiclesPage } from "./pages/admin/reports/fleet/IdleVehiclesPage";
@@ -115,6 +116,7 @@ import { CustomersPage } from "./pages/manager/CustomersPage";
 import { CustomerDetailPage } from "./pages/manager/CustomerDetailPage";
 import { EMPLOYEE_CUSTOMERS_PORTAL } from "./components/manager/customers/portal";
 import { PeriodReportPage } from "./pages/manager/PeriodReportPage";
+import { ManagerWaiversReportPage } from "./pages/manager/WaiversReportPage";
 import { ConfirmationsPage } from "./pages/manager/ConfirmationsPage";
 import { ManagerOffersPage } from "./pages/manager/ManagerOffersPage";
 import { ScrollToTop } from "@/components/utils/ScrollToTop";
@@ -261,6 +263,7 @@ function App() {
           />
           <Route path="/manager/fleet" element={<FleetStatusPage />} />
           <Route path="/manager/period" element={<PeriodReportPage />} />
+          <Route path="/manager/waivers" element={<ManagerWaiversReportPage />} />
           <Route path="/manager/confirmations" element={<ConfirmationsPage />} />
           <Route path="/manager/offers" element={<ManagerOffersPage />} />
           <Route path="/manager/damage-reports" element={<DamageReportsPage />} />
@@ -357,6 +360,7 @@ function App() {
             <Route path="/admin/reports/outstanding-dues" element={<OutstandingDuesPage />} />
             <Route path="/admin/reports/security-deposits" element={<SecurityDepositsPage />} />
             <Route path="/admin/reports/discounts-refunds" element={<DiscountsRefundsPage />} />
+            <Route path="/admin/reports/waivers" element={<WaiversReportPage />} />
             {/* rpt-fleet */}
             <Route path="/admin/reports/fleet/utilization" element={<VehicleUtilizationPage />} />
             <Route path="/admin/reports/fleet/idle" element={<IdleVehiclesPage />} />

@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import { handleOverdueRental } from './overdueRental';
 
 /**
  * 409 DL_IN_USE — one car and one scooter per driving licence (X3, client
@@ -62,8 +63,12 @@ export function dlInUseErrorText(err: any): string | null {
 /**
  * Shows the DL_IN_USE refusal (server message + the conflicting booking ID on
  * staff screens) and returns true, so callers can skip their generic alert.
+ * Also shows 409 CUSTOMER_HAS_OVERDUE_RENTAL (lib/overdueRental.ts).
  */
 export function handleDlInUse(err: any, onDismiss?: () => void): boolean {
+  // 409 CUSTOMER_HAS_OVERDUE_RENTAL comes from the same create calls (customer
+  // checkout, staff walk-in summary), which already route their 409s here.
+  if (handleOverdueRental(err, onDismiss)) return true;
   const text = dlInUseErrorText(err);
   if (text == null) return false;
   Alert.alert('Driving licence in use', text, [{ text: 'OK', onPress: onDismiss }]);

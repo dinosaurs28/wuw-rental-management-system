@@ -62,6 +62,7 @@ interface ManagerLayoutProps {
 const financialsItems = [
   { label: "Financials", path: "/manager/payment/financials", icon: DollarSign },
   { label: "Period", path: "/manager/period", icon: CalendarRange },
+  { label: "Waivers & Discounts", path: "/manager/waivers", icon: Tag },
   { label: "Payment Recheck", path: "/manager/payment/recheck", icon: RefreshCcw },
   { label: "Extensions", path: "/manager/payment/extensions", icon: Repeat2 },
   { label: "Discounts", path: "/manager/payment/discounts", icon: Tag },

@@ -36,11 +36,12 @@ import {
   type CheckoutMode,
 } from '../../lib/razorpay';
 import { durationLabel } from '../../lib/pricing';
-import { rangeLengthLabel, startOfDay } from '../../lib/dates';
+import { nextFiveMinuteMark, rangeLengthLabel, startOfDay } from '../../lib/dates';
 import {
   BOOKING_PACKAGE_REQUIRED,
   BOOKING_PACKAGE_REQUIRED_MESSAGE,
   HALF_DAY_PACKAGE_HOURS,
+  istDayNumber,
 } from '../../lib/bookingWindow';
 import { bookedPackageFor, heldReturnNote } from '../../lib/packages';
 import { CUSTOMER_MONTHLY_LABEL, parsePlan, planParam } from '../../lib/monthlyPlan';
@@ -181,8 +182,16 @@ export default function Checkout() {
   const fmt = (d: Date) =>
     d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-  const [startDate] = useState(() => (start ? new Date(start) : new Date(Date.now() + 86400 * 1000)));
-  const [endDate] = useState(() => (end ? new Date(end) : new Date(Date.now() + 2 * 86400 * 1000)));
+  // No dates passed (a deep link / restored state): pickup now (the next
+  // 5-minute mark) + 1 day — not tomorrow, which booked customers who wanted a
+  // car now for the same time the next day (Nov 30 2026).
+  const [startDate] = useState(() => (start ? new Date(start) : nextFiveMinuteMark(new Date())));
+  const [endDate] = useState(() =>
+    end ? new Date(end) : new Date((start ? new Date(start) : nextFiveMinuteMark(new Date())).getTime() + 86400 * 1000),
+  );
+  // A pickup on a later day than today (IST): said plainly, so nobody pays for
+  // tomorrow thinking it's today — and walks in for a car that isn't free yet.
+  const pickupDaysAhead = istDayNumber(startDate) - istDayNumber(new Date());
   const [loading, setLoading] = useState(false);
   const [payMode, setPayMode] = useState<CheckoutMode>('default');
   const [startPassed, setStartPassed] = useState(false);
@@ -867,6 +876,14 @@ export default function Checkout() {
         </View>
         {/* #2 — branch hours for these days; a note when the return was moved to fit them */}
         <View style={styles.hoursWrap}>
+          {pickupDaysAhead > 0 ? (
+            <TimesNotice
+              notice={{
+                tone: 'warn',
+                text: `Pickup is ${pickupDaysAhead === 1 ? 'TOMORROW' : `in ${pickupDaysAhead} days`}, ${startDate.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })} — not today. Need the vehicle now? Go back and change the pickup time.`,
+              }}
+            />
+          ) : null}
           {/* P1 — the package booked: the return is pickup + 12 hours / N days */}
           {bookedPackage ? (
             <View style={styles.packageRow}>

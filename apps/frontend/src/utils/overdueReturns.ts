@@ -100,5 +100,12 @@ export function formatIstDateTime(iso: string | null | undefined): string {
   return `${part("day")} ${part("month")} ${part("year")}, ${part("hour")}:${part("minute")} ${part("dayPeriod").toUpperCase()}`;
 }
 
+/** "Next booking at risk: Ravi Kumar at 29 Nov 2026, 08:30 AM", or null when none. */
+export function nextBookingAtRiskText(row: Pick<OverdueReturn, "nextBookingAtRisk">): string | null {
+  const next = row.nextBookingAtRisk;
+  if (!next) return null;
+  return `Next booking at risk: ${next.customerName || "another customer"} at ${formatIstDateTime(next.startAt)}`;
+}
+
 /** `tel:` link for a stored phone number (digits and a leading + only). */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;

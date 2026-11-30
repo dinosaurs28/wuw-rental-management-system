@@ -51,6 +51,7 @@ export const REPORT_SECTIONS: ReportSection[] = [
       { id: "2.3", title: "Outstanding Dues & Aging", description: "Unpaid balances per customer in 0–7, 8–30 and 30+ day buckets.", path: "/admin/reports/outstanding-dues", available: true, filters: ["branch", "category", "vehicle"], csv: true },
       { id: "2.4", title: "Security Deposits", description: "Held, refunded and deducted deposits with reasons, reconcilable with rentals.", path: "/admin/reports/security-deposits", available: true, filters: ALL, csv: true },
       { id: "2.5", title: "Discounts & Refunds", description: "Discounts applied and refunds issued, with who, why and booking details.", path: "/admin/reports/discounts-refunds", available: true, filters: ALL, csv: true, compare: true },
+      { id: "2.6", title: "Waived & Discounted Charges", description: "Late fees waived, drop / pickup discounts and other money forgiven — who gave it, to whom and why.", path: "/admin/reports/waivers", available: true, filters: ALL, csv: true },
     ],
   },
   {

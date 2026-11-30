@@ -1,3 +1,5 @@
+import { overdueRentalToastOptions } from "./overdueRental";
+
 /**
  * 409 DL_IN_USE — one car and one scooter per driving licence (X3, client
  * TODO 5). The server refuses a booking, extension or reschedule while the same
@@ -54,8 +56,14 @@ export function dlConflictLabel(err: unknown): string | null {
   return parts.join(" · ");
 }
 
-/** Sonner options for a DL_IN_USE toast on staff screens (booking ID as the description). */
+/**
+ * Sonner options for a DL_IN_USE toast on staff screens (booking ID as the
+ * description). Also names the booking of a 409 CUSTOMER_HAS_OVERDUE_RENTAL,
+ * which the walk-in create toasts through the same call.
+ */
 export function dlInUseToastOptions(err: unknown): { description: string; duration: number } | undefined {
+  const overdue = overdueRentalToastOptions(err);
+  if (overdue) return overdue;
   const label = dlConflictLabel(err);
   return label ? { description: label, duration: 12000 } : undefined;
 }

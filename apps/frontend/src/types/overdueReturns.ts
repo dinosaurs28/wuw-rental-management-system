@@ -62,6 +62,15 @@ export interface OverdueReturn {
     regNo: string;
     imageUrl: string | null;
   }[];
+  /**
+   * The car is still out and another customer's confirmed booking of it starts
+   * within 24 h (or already started) — arrange a swap. Optional: older servers omit it.
+   */
+  nextBookingAtRisk?: {
+    bookingPublicId: string;
+    customerName: string | null;
+    startAt: string;
+  } | null;
 }
 
 export interface OverdueReturnsResponse {

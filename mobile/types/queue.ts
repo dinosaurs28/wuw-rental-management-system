@@ -96,6 +96,13 @@ export interface OverdueReturn {
   }>;
   // A drop paused half-way (client item 2); absent on older servers.
   draft?: OperationDraftSummary | null;
+  // Car still out and another customer's confirmed booking of it starts within
+  // 24 h (or already started) — arrange a swap (Nov 2026); absent on older servers.
+  nextBookingAtRisk?: {
+    bookingPublicId: string;
+    customerName: string | null;
+    startAt: string;
+  } | null;
 }
 
 export interface OverdueReturnsResponse {

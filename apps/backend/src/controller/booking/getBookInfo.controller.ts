@@ -78,6 +78,7 @@ import {
   DlInUseError,
   resolveTypeClasses,
 } from "../../services/booking/dl-in-use.service.js";
+import { assertNoOverdueRental, OverdueRentalError } from "../../services/booking/overdue-rental.service.js";
 import {
   assertKycPhotosOnFile,
   bookingDlKycFileId,
@@ -389,6 +390,10 @@ export const createBookingSummary = async (req: Request, res: Response) => {
       }
       heldToClosing = true;
     }
+
+    // ── No new booking while a rental is overdue (Nov 30 2026) — re-checked in
+    // the transaction below. 409 CUSTOMER_HAS_OVERDUE_RENTAL.
+    await assertNoOverdueRental(customerId);
 
     // ── One car + one scooter per driving licence (X3 / TODO 5) — re-checked
     // under a lock below. Classes from the cars picked and the groups' categories.
@@ -928,6 +933,9 @@ export const createBookingSummary = async (req: Request, res: Response) => {
       : null;
 
     const booking = await prisma.$transaction(async (tx) => {
+      // A rental that went overdue since the check above still blocks (Nov 30 2026)
+      await assertNoOverdueRental(customerId, tx);
+
       // Same driving licence on two concurrent holds: serialised here, one wins (X3)
       await lockAndAssertDlFree(
         { customerId, mode: "create", window: { startAt: startDate, endAt: endDate }, typeClasses: dlTypeClasses },
@@ -1337,6 +1345,9 @@ export const createBookingSummary = async (req: Request, res: Response) => {
     }
     if (e instanceof DlPhotosRequiredError) {
       return res.status(e.status).json(e.toJSON());
+    }
+    if (e instanceof OverdueRentalError) {
+      return res.status(e.status).json(e.toJSON("customer"));
     }
     if (e instanceof DlInUseError) {
       // Customer-safe: never names the other booking

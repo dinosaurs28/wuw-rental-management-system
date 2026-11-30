@@ -8,6 +8,7 @@ import {
   isVehicleBack,
   liveOverdueMinutes,
   liveReturnState,
+  nextBookingAtRiskText,
   telHref,
 } from "@/utils/overdueReturns";
 import { cn } from "@/lib/utils";
@@ -110,6 +111,7 @@ export function OverdueReturnsTable({
             </CardHeader>
             <CardContent className="p-4 grid gap-3">
               <OverdueDuration minutes={minutes} state={state} />
+              <NextBookingAtRiskLine row={row} />
               <CustomerBlock row={row} />
               <VehiclesBlock row={row} />
               <Tags row={row} />
@@ -157,6 +159,7 @@ export function OverdueReturnsTable({
                         Extended from {formatIstDateTime(row.originalEndAt)}
                       </span>
                     )}
+                    <NextBookingAtRiskLine row={row} className="mt-1" />
                   </div>
                 </TableCell>
                 <TableCell>
@@ -188,6 +191,18 @@ function StateBadge({ state }: { state: OverdueReturnState }) {
     <Badge variant="outline" className={cn("uppercase text-[10px] tracking-wider whitespace-nowrap", meta.className)}>
       {meta.label}
     </Badge>
+  );
+}
+
+/** Another customer's booking of this car starts within 24 h — arrange a swap. */
+function NextBookingAtRiskLine({ row, className }: { row: OverdueReturn; className?: string }) {
+  const text = nextBookingAtRiskText(row);
+  if (!text) return null;
+  return (
+    <span className={cn("inline-flex items-start gap-1.5 text-xs font-semibold text-red-700", className)}>
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
+      {text}
+    </span>
   );
 }
 

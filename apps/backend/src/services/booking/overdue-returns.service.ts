@@ -18,6 +18,7 @@ import {
   type BookingListType,
 } from "../../utils/booking/bookingTypeFilter.js";
 import { draftSummaryLookup, type OperationDraftSummary } from "./operation-draft.service.js";
+import { nextBookingAtRiskLookup, type NextBookingAtRisk } from "./next-booking-at-risk.service.js";
 
 /**
  * Overdue / no-show return list (#8) shared by Fleet (STAFF) and the Branch
@@ -103,6 +104,12 @@ export interface OverdueReturnRow {
   }>;
   /** A drop paused half-way by Fleet (client item 2); null when none. */
   draft: OperationDraftSummary | null;
+  /**
+   * The car is still out and another customer's CONFIRMED booking of it starts
+   * within 24 h (or already started) — arrange a swap (Nov 2026). null = none.
+   * Rule: utils/booking/nextBookingAtRisk.ts.
+   */
+  nextBookingAtRisk: NextBookingAtRisk | null;
 }
 
 export interface OverdueReturnsResult {
@@ -324,6 +331,11 @@ export const listOverdueReturns = async (
   // findMany with `in` loses the order — restore most-overdue-first.
   details.sort((a, b) => position.get(a.id)! - position.get(b.id)!);
   const draftOf = await draftSummaryLookup(details.map((booking) => booking.publicId), "RETURN");
+  // Only cars not back yet: a drop awaiting confirmation or being settled is not a risk.
+  const atRiskOf = await nextBookingAtRiskLookup(
+    pageRows.filter((row) => row.returnState === "OVERDUE" || row.returnState === "IN_GRACE").map((row) => row.id),
+    now,
+  );
 
   const data: OverdueReturnRow[] = details.map((booking) => {
     const state = byId.get(booking.id)!;
@@ -375,6 +387,7 @@ export const listOverdueReturns = async (
         imageUrl: item.vehicle.images[0]?.file?.url ?? null,
       })),
       draft: draftOf(booking.publicId),
+      nextBookingAtRisk: atRiskOf.get(booking.id) ?? null,
     };
   });
 

@@ -78,6 +78,16 @@ export function RecoveryCard({ row, now }: { row: RecoveryRow; now: number }) {
         ) : null}
       </View>
 
+      {row.nextBookingAtRisk ? (
+        <View style={styles.atRiskRow}>
+          <Ionicons name="warning-outline" size={15} color={Colors.availNone} />
+          <Text style={styles.atRiskText}>
+            Next booking at risk: {row.nextBookingAtRisk.customerName || 'another customer'} at{' '}
+            {fmtIstDateTime(row.nextBookingAtRisk.startAt)}
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.cardMeta}>
         <View style={styles.metaRow}>
           <Ionicons name="person-outline" size={13} color={Colors.ink3} />
@@ -196,6 +206,17 @@ const styles = StyleSheet.create({
   },
   lateText: { fontFamily: Fonts.bodySemiBold, fontSize: 14 },
   lateSub: { fontFamily: Fonts.body, fontSize: 12, color: Colors.availLow },
+
+  atRiskRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: Colors.availNoneSoft,
+  },
+  atRiskText: { flex: 1, fontFamily: Fonts.bodySemiBold, fontSize: 13, color: Colors.availNone },
 
   cardMeta: { gap: 6 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

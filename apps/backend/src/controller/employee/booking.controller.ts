@@ -93,6 +93,7 @@ import {
   DlInUseError,
   resolveTypeClasses,
 } from "../../services/booking/dl-in-use.service.js";
+import { assertNoOverdueRental, OverdueRentalError } from "../../services/booking/overdue-rental.service.js";
 import { blacklistRefusal } from "../../services/customer/customer-blacklist.service.js";
 import {
   assertKycPhotosOnFile,
@@ -492,6 +493,10 @@ export const createEmployeeBooking = async (req: Request, res: Response) => {
       throw windowErr;
     }
     const periodFields = bookingPeriodFields(startDate, endDate, { monthly: isMonthlyPlan });
+
+    // ── No new booking while the customer has an overdue rental (Nov 30 2026):
+    // record its drop or extend / swap it instead. Re-checked in the transaction.
+    await assertNoOverdueRental(customer.customerProfile.id);
 
     // ── One car + one scooter per driving licence (X3 / TODO 5) — re-checked
     // under a lock below. Classes from the cars picked, else the group's category.
@@ -931,6 +936,9 @@ export const createEmployeeBooking = async (req: Request, res: Response) => {
     const totalTaxRate = items[0]?.taxRate ?? 0;
 
     const booking = await prisma.$transaction(async (tx) => {
+      // A rental that went overdue since the check above still blocks (Nov 30 2026)
+      await assertNoOverdueRental(customer.customerProfile!.id, tx);
+
       // Same driving licence on two concurrent bookings: serialised here, one wins (X3)
       await lockAndAssertDlFree(
         {
@@ -1193,6 +1201,10 @@ export const createEmployeeBooking = async (req: Request, res: Response) => {
     }
     if (error instanceof DlPhotosRequiredError) {
       return res.status(error.status).json(error.toJSON());
+    }
+    // Staff see the overdue rental to drop / extend / swap instead
+    if (error instanceof OverdueRentalError) {
+      return res.status(error.status).json(error.toJSON("staff"));
     }
     // Staff see which booking holds the licence (conflictingBooking)
     if (error instanceof DlInUseError) {

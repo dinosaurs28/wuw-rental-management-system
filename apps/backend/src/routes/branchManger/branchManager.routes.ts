@@ -20,6 +20,7 @@ import {
   GetPeriodBookings,
   ExportPeriodReport,
 } from "../../controller/branchManager/period-report.controller.js";
+import { GetManagerWaiversReport } from "../../controller/admin/waiversReport.controller.js";
 import {
   GetFinancialsPayments,
   ExportFinancialsPayments,
@@ -215,6 +216,8 @@ router.get("/dashboard/revenue", ManagerCheck, GetRevenueStats);
 router.get("/reports/period", ManagerCheck, GetPeriodReport);
 router.get("/reports/period/bookings", ManagerCheck, GetPeriodBookings);
 router.get("/reports/period/export", ManagerCheck, ExportPeriodReport);
+// Waived & discounted charges (Nov 30 2026), own branch
+router.get("/reports/waivers", ManagerCheck, GetManagerWaiversReport);
 // Financials tab → "Financials" sub-tab (Oct 2026): view-only payments of the own branch
 router.get("/financials/payments", ManagerCheck, GetFinancialsPayments);
 router.get("/financials/payments/export", ManagerCheck, ExportFinancialsPayments);
