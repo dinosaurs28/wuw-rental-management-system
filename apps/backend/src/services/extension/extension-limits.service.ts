@@ -7,8 +7,7 @@
 import { prisma, BookingStatus, RentalPeriodType } from "@repo/database/client";
 import {
   EXTENSION_BUFFER_HOURS,
-  MAX_RENTAL_DAYS,
-  MONTHLY_MAX_DAYS,
+  EXTENSION_MAX_DAYS,
   type ExtensionLimitReason,
 } from "@repo/schemas";
 import { extensionMaxEndAt } from "../../utils/booking/bookingWindow.js";
@@ -21,7 +20,7 @@ export interface ExtensionLimits {
   maxEndAt: string;
   /** True when the booking already ends at/after maxEndAt — nothing left to extend. */
   atCap: boolean;
-  /** 15 for standard bookings, 180 for monthly-plan bookings. */
+  /** Longest the booking may run once extended (EXTENSION_MAX_DAYS, 180), standard or monthly. */
   maxBookingDays: number;
   isMonthly: boolean;
   rentalPeriodType: RentalPeriodType | null;
@@ -64,7 +63,7 @@ export async function buildExtensionLimits(
   return {
     maxEndAt: maxEndAt.toISOString(),
     atCap: booking.endAt.getTime() >= maxEndAt.getTime(),
-    maxBookingDays: isMonthly ? MONTHLY_MAX_DAYS : MAX_RENTAL_DAYS,
+    maxBookingDays: EXTENSION_MAX_DAYS,
     isMonthly,
     rentalPeriodType: booking.rentalPeriodType,
     bookingStartAt: booking.startAt.toISOString(),

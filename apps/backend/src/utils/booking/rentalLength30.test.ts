@@ -63,13 +63,16 @@ test("booking window: up to 30 days long, past that DURATION", () => {
   assert.equal(!over.ok && over.reason, "DURATION");
 });
 
-test("extensions: up to 30 days from pickup; the options stop there", () => {
+test("extensions: a standard booking can keep extending past 30 days, up to 180 from pickup (Dec 2026)", () => {
   const cap = extensionMaxEndAt(start, { now });
-  assert.equal(cap.toISOString(), new Date(start.getTime() + 30 * DAY).toISOString());
+  assert.equal(cap.toISOString(), new Date(start.getTime() + 180 * DAY).toISOString());
   assert.equal(validateExtensionWindow({ bookingStartAt: start, newEndAt: cap, now }).ok, true);
-  const opts = extensionPackageOptions(new Date(start.getTime() + 2 * DAY), cap);
+  // A 30-day booking at its return: +12 hours … +150 days are offered
+  const opts = extensionPackageOptions(new Date(start.getTime() + 30 * DAY), cap);
   assert.equal(opts[0]!.label, "12 hours");
-  assert.equal(opts.at(-1)!.label, "28 days");
+  assert.equal(opts.at(-1)!.label, "150 days");
+  const over = validateExtensionWindow({ bookingStartAt: start, newEndAt: new Date(cap.getTime() + HOUR), now });
+  assert.equal(!over.ok && over.reason, "DURATION");
 });
 
 test("monthly plan unchanged: 30–180 days, so 30 days is allowed on both plans", () => {

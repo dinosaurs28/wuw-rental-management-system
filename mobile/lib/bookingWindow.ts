@@ -35,6 +35,12 @@ export const MAX_RENTAL_DAYS = 30;
 export const MAX_BOOKING_DAYS = MAX_RENTAL_DAYS;
 export const MONTHLY_MIN_DAYS = 30;
 export const MONTHLY_MAX_DAYS = 180;
+/**
+ * How long any booking may run once extended, measured from its pickup
+ * (Dec 2026: a 30-day standard booking can keep extending, like the monthly
+ * plan). New standard bookings are still at most MAX_RENTAL_DAYS long.
+ */
+export const EXTENSION_MAX_DAYS = MONTHLY_MAX_DAYS;
 export const BOOKING_MAX_PERIOD_EXCEEDED = "BOOKING_MAX_PERIOD_EXCEEDED";
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
@@ -134,8 +140,9 @@ export function validateBookingWindow(input: BookingWindowInput): BookingWindowR
 
 /**
  * Extension check: the new end is validated against the booking's ORIGINAL
- * start, so chained extensions cannot exceed the MAX_RENTAL_DAYS cap.
- * Monthly bookings are only held to MONTHLY_MAX_DAYS.
+ * start, so chained extensions cannot exceed EXTENSION_MAX_DAYS (180) — for
+ * standard and monthly bookings alike (Dec 2026: a 30-day standard booking
+ * can keep extending past 30 days).
  */
 export function validateExtensionWindow(input: {
   bookingStartAt: Date | string;
@@ -160,14 +167,14 @@ export function validateExtensionWindow(input: {
     return { ok: true, maxEndAt };
   }
   void now; // the pickup has been fixed; only the length cap binds an extension
-  const maxEndAt = maxRentalEnd(startAt);
+  const maxEndAt = new Date(startAt.getTime() + EXTENSION_MAX_DAYS * DAY_MS);
   if (newEndAt.getTime() > maxEndAt.getTime()) {
     return {
       ok: false,
       code: BOOKING_MAX_PERIOD_EXCEEDED,
       reason: "DURATION",
       maxEndAt,
-      message: `This booking can be extended up to ${istDateLabel(maxEndAt)} (${MAX_RENTAL_DAYS}-day limit).`,
+      message: `This booking can be extended up to ${istDateLabel(maxEndAt)} (${EXTENSION_MAX_DAYS}-day limit).`,
     };
   }
   return { ok: true, maxEndAt };
@@ -273,7 +280,7 @@ export function isCustomerPackageDuration(startAt: Date | string, endAt: Date | 
 /**
  * Customer self-extension: the added time (current end → new end) is +12 h or
  * + N × 24 h, ±1 minute. How far it may reach is the extension window's job
- * (validateExtensionWindow — 30 days from pickup, or 180 for a monthly booking).
+ * (validateExtensionWindow — EXTENSION_MAX_DAYS from pickup).
  */
 export function isExtensionPackageDuration(currentEndAt: Date | string, newEndAt: Date | string): boolean {
   return matchPackageHours(currentEndAt, newEndAt, Number.MAX_SAFE_INTEGER) !== null;

@@ -64,9 +64,9 @@ test("a booking longer than 30 days is refused (DURATION), even inside the windo
   assert.equal(maxStandardEndAt(start, now).toISOString(), new Date(start.getTime() + 30 * 24 * HOUR).toISOString());
 });
 
-test("extensions are capped at 30 days from the original start, not by the advance window", () => {
+test("extensions are capped at 180 days from the original start, not by the advance window", () => {
   const start = ist("2026-11-10T10:00:00");
-  const cap = new Date(start.getTime() + 30 * 24 * HOUR); // 10 Dec — past the 15 Nov window end
+  const cap = new Date(start.getTime() + 180 * 24 * HOUR); // May 2027 — far past the 15 Nov window end
   assert.equal(extensionMaxEndAt(start, { now }).toISOString(), cap.toISOString());
   assert.equal(validateExtensionWindow({ bookingStartAt: start, newEndAt: cap, now }).ok, true);
   const over = validateExtensionWindow({ bookingStartAt: start, newEndAt: new Date(cap.getTime() + HOUR), now });
