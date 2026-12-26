@@ -30,7 +30,7 @@ import { ScheduleWarningBanner } from "@/components/booking/ScheduleWarningBanne
 import type { BranchScheduleConfig } from "@/services/branch.service";
 import type { ScheduleVerdict } from "@/utils/branchScheduleValidator";
 import type { VehicleUseCase } from "@/services/vehicle.service";
-import { TRIP_TYPE_HINT, TripTypeChips } from "@/components/vehicles/UseCaseChips";
+import { TRIP_TYPE_HINT, TripRecoveryNote, TripTypeChips } from "@/components/vehicles/UseCaseChips";
 import { DurationPresetChips } from "@/components/booking/DurationPresetChips";
 import {
   ExtraHoursSelect,
@@ -574,6 +574,7 @@ export const VehicleFilters = ({
           </label>
           <TripTypeChips value={tripType} onChange={onTripTypeChange} />
           {!tripType && <p className="mt-2 ml-2 text-xs font-medium text-[#f0500a]">{TRIP_TYPE_HINT}</p>}
+          <TripRecoveryNote className="mt-2 ml-2" />
         </div>
       )}
 

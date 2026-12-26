@@ -63,7 +63,7 @@ export const UpdateVehicleUseCases = async (req: Request, res: Response) => {
       return res.status(StatusCode.BAD_REQUEST).json({
         success: false,
         code: "INVALID_USE_CASES",
-        message: "Trip types must be any of LOCAL (Udupi/Manipal), OUT_OF_UDUPI (Out of Udupi)",
+        message: "Trip types must be any of LOCAL (Within 20 km), OUT_OF_UDUPI (Beyond 20 km)",
       });
     }
 

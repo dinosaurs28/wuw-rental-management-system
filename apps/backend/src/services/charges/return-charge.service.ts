@@ -1,3 +1,4 @@
+import { latePackagePrices } from "./late-return-price.js";
 import Decimal from "decimal.js";
 import { DateTime } from "luxon";
 import { prisma } from "@repo/database/client";
@@ -107,6 +108,7 @@ export class ReturnChargeService {
       fastagNumber: vehicle?.fastagNumber ?? null,
       extraKmRate: allowance.extraKmRate,
       extraHourRate: new Decimal(pricing.extraHourRate.toString()),
+      ...latePackagePrices(pricing),
       freeKmLimit,
     };
 

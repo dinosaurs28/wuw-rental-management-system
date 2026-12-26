@@ -184,12 +184,14 @@ export function buildRentalPeriod(
 
 type LatePreview = Pick<
   SerializedLateReturn,
-  "hours" | "rate" | "taxable" | "cgst" | "sgst" | "gst" | "gstRate" | "total" | "status" | "graceApplied"
+  "hours" | "rate" | "breakdown" | "taxable" | "cgst" | "sgst" | "gst" | "gstRate" | "total" | "status" | "graceApplied"
 > & { gstUnavailableReason: string | null };
 
 const toPreview = (late: SerializedLateReturn, gstUnavailableReason: string | null = null): LatePreview => ({
   hours: late.hours,
   rate: late.rate,
+  // Absent on a bill computed before Dec 2026
+  breakdown: late.breakdown ?? null,
   taxable: late.taxable,
   cgst: late.cgst,
   sgst: late.sgst,

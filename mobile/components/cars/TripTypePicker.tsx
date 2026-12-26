@@ -1,6 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Fonts } from '../../constants/colors';
-import { VEHICLE_USE_CASES, VEHICLE_USE_CASE_LABELS, type VehicleUseCase } from '../../lib/tripTypes';
+import { TRIP_RECOVERY_DISCLAIMER, VEHICLE_USE_CASES, VEHICLE_USE_CASE_LABELS, type VehicleUseCase } from '../../lib/tripTypes';
 
 /** Shown while no trip type is chosen. */
 export const TRIP_TYPE_HINT = "Choose where you'll drive";
@@ -13,7 +13,7 @@ interface Props {
 }
 
 // The required trip type as two one-tap chips (dark, same look as the package
-// chips): "Udupi/Manipal" | "Out of Udupi". Single choice.
+// chips): "Within 20 km" | "Beyond 20 km", with the no-recovery note. Single choice.
 export default function TripTypePicker({ value, onSelect, showHint = true }: Props) {
   return (
     <View style={styles.wrap}>
@@ -38,6 +38,7 @@ export default function TripTypePicker({ value, onSelect, showHint = true }: Pro
         })}
       </View>
       {showHint && !value ? <Text style={styles.hint}>{TRIP_TYPE_HINT}</Text> : null}
+      <Text style={styles.disclaimer}>{TRIP_RECOVERY_DISCLAIMER}</Text>
     </View>
   );
 }
@@ -59,4 +60,5 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: Fonts.bodySemiBold, fontSize: 13, color: Colors.onDark },
   chipTextActive: { color: Colors.white },
   hint: { fontFamily: Fonts.bodyMedium, fontSize: 12, lineHeight: 17, color: Colors.orange },
+  disclaimer: { fontFamily: Fonts.body, fontSize: 11, lineHeight: 16, color: Colors.onDark, opacity: 0.7 },
 });

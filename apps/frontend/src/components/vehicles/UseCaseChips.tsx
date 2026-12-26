@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { normalizeUseCases } from "@repo/schemas";
+import { normalizeUseCases, TRIP_RECOVERY_DISCLAIMER } from "@repo/schemas";
 import {
   VEHICLE_USE_CASES,
   VEHICLE_USE_CASE_LABELS,
@@ -9,6 +9,11 @@ import {
 /** Shown while no trip type is chosen. */
 export const TRIP_TYPE_HINT = "Choose where you'll drive";
 
+/** The no-recovery-beyond-20-km note, shown with every trip type choice. */
+export const TripRecoveryNote = ({ className }: { className?: string }) => (
+  <p className={cn("text-xs leading-relaxed text-zinc-500", className)}>{TRIP_RECOVERY_DISCLAIMER}</p>
+);
+
 interface TripTypeChipsProps {
   value: VehicleUseCase | null;
   onChange: (next: VehicleUseCase) => void;
@@ -16,7 +21,7 @@ interface TripTypeChipsProps {
 }
 
 /**
- * "Trip type" — one required choice: Udupi/Manipal (LOCAL) or Out of Udupi
+ * "Trip type" — one required choice: Within 20 km (LOCAL) or Beyond 20 km
  * (OUT_OF_UDUPI). The vehicles list is filtered by it (useCases=<choice>).
  */
 export const TripTypeChips = ({ value, onChange, className }: TripTypeChipsProps) => (
@@ -60,6 +65,7 @@ export const TripTypeChooser = ({ onChoose, className }: TripTypeChooserProps) =
     <p className="text-base sm:text-lg font-semibold text-zinc-900">{TRIP_TYPE_HINT}</p>
     <p className="mt-1 text-sm text-zinc-500">Pick a trip type to see the vehicles for it.</p>
     <TripTypeChips value={null} onChange={onChoose} className="mt-4 justify-center" />
+    <TripRecoveryNote className="mt-3" />
   </div>
 );
 
@@ -117,7 +123,7 @@ export const UseCaseBadges = ({
   tone = "light",
   className,
 }: UseCaseBadgesProps) => {
-  // Legacy Highway / Hill Station / Long Drive show as Out of Udupi
+  // Legacy Highway / Hill Station / Long Drive show as Beyond 20 km
   const tags = normalizeUseCases(useCases);
   if (tags.length === 0) return null;
   return (

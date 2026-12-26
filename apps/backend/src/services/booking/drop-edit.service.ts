@@ -603,6 +603,9 @@ export async function computeDropEdit(
             gracePolicyEnabled: policy.gracePolicyEnabled,
             extraTimeEnabled: policy.extraTimeEnabled,
             rate: charge.rate.toFixed(2),
+            price12Hour: charge.price12Hour?.toFixed(2) ?? null,
+            price24Hour: charge.price24Hour?.toFixed(2) ?? null,
+            breakdown: charge.breakdown,
             edited: true,
           },
         });

@@ -24,7 +24,7 @@ import { usePublicVehicleCategories } from "@/hooks/usePublicVehicleCategories";
 import { useBranchSchedule } from "@/hooks/useBranchSchedule";
 import { useSearchStore } from "@/store/search.store";
 import { cn } from "@/lib/utils";
-import { TRIP_TYPE_HINT } from "@/components/vehicles/UseCaseChips";
+import { TRIP_TYPE_HINT, TripRecoveryNote } from "@/components/vehicles/UseCaseChips";
 import { VEHICLE_USE_CASES, VEHICLE_USE_CASE_LABELS } from "@/services/vehicle.service";
 import { BranchHoursBadge } from "@/components/booking/BranchHoursBadge";
 import {
@@ -400,6 +400,7 @@ export const SearchForm = () => {
                         {!tripType && (
                             <p className="mt-1.5 sm:mt-2 text-xs sm:text-[13px] font-medium text-[#f0500a]">{TRIP_TYPE_HINT}</p>
                         )}
+                        <TripRecoveryNote className="mt-1.5" />
                     </div>
 
                     {/* Search Button */}

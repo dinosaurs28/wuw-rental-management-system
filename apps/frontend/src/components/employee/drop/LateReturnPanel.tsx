@@ -53,6 +53,7 @@ function billedAsPreview(late: ReturnLateSummary): LateChargePreview {
   return {
     hours: late.hours,
     rate: late.rate,
+    breakdown: late.breakdown,
     taxable: late.taxable,
     cgst: late.cgst,
     sgst: late.sgst,
@@ -66,7 +67,7 @@ function billedAsPreview(late: ReturnLateSummary): LateChargePreview {
 }
 
 /**
- * Automatic late-return charge at drop: vehicle extra-hour rate × whole hours late
+ * Automatic late-return charge at drop: whole hours late by the hour, then the 12-hour / 24-hour price,
  * after the branch grace, rounded down (1 h 30 min → 1 hr; under an hour → none), charged at face value with no GST (item 8; a bill computed
  * before that may still show its GST). Staff can tick "Apply grace" on
  * MANUAL-grace branches and waive the charge with a reason.
@@ -207,7 +208,7 @@ export function LateReturnPanel({
       ) : status === "CHARGED" ? (
         <div className="space-y-1 text-sm">
           <p className="font-medium text-red-900">
-            {preview.hours} hr × {preview.rate != null ? inr(preview.rate) : "—"}/hr = {inr(preview.taxable)}
+            {preview.breakdown ?? `${preview.hours} hr × ${preview.rate != null ? inr(preview.rate) : "—"}/hr`} = {inr(preview.taxable)}
             {Number(preview.gst) > 0 && (
               <>
                 {" "}+ GST {inr(preview.gst)}

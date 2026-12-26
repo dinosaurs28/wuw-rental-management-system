@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Fonts } from '../../constants/colors';
-import { VEHICLE_USE_CASES, VEHICLE_USE_CASE_LABELS } from '../../lib/tripTypes';
+import { TRIP_RECOVERY_DISCLAIMER, VEHICLE_USE_CASES, VEHICLE_USE_CASE_LABELS } from '../../lib/tripTypes';
 
 export interface Option {
   id: string;
@@ -137,6 +137,7 @@ export default function FilterSheet({
                 );
               })}
             </View>
+            <Text style={styles.disclaimer}>{TRIP_RECOVERY_DISCLAIMER}</Text>
             {showSort && (
               <>
                 <Text style={styles.sectionLabel}>Sort by</Text>
@@ -202,6 +203,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 10,
   },
+  disclaimer: { fontFamily: Fonts.body, fontSize: 12, lineHeight: 17, color: Colors.ink3, marginTop: 8 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexDirection: 'row',

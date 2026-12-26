@@ -174,6 +174,8 @@ export type GraceType = 'AUTOMATIC' | 'MANUAL';
 export interface LateChargePreview {
   hours: number;
   rate: string | null;
+  // How it was priced, e.g. "12 hours ₹300.00 + 2 hr × ₹100.00/hr"; absent on older servers
+  breakdown?: string | null;
   taxable: string;
   cgst: string;
   sgst: string;
@@ -244,6 +246,7 @@ export interface ReturnLateSummary {
   chargeableMinutes: number;
   hours: number;
   rate: string | null;
+  breakdown?: string | null;
   status: LateReturnStatus;
   taxable: string;
   cgst: string;

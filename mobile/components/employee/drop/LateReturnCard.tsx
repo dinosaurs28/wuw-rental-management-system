@@ -6,8 +6,9 @@ import type { LateChargePreview, RentalTimeline } from '../../../types/return';
 import { inr2, num, pct } from './format';
 
 // Late return without a formal extension (#12). The server bills it
-// automatically: extraHourRate × whole hours late left after the branch grace,
-// rounded down (1 h 30 min → 1 hr; under an hour → nothing),
+// automatically: whole hours late left after the branch grace, rounded down
+// (1 h 30 min → 1 hr; under an hour → nothing), by the hour and from 12 hours
+// at the vehicle's 12-hour / 24-hour price,
 // at face value — no GST on drop / recovery charges (item 8). Staff can tick
 // "Apply grace" on MANUAL-grace branches, or waive the charge with a reason
 // (audit-logged).
@@ -126,7 +127,7 @@ export default function LateReturnCard({
           ) : charged ? (
             <>
               <AmountRow
-                label={`${preview.hours} hr × ${inr2(num(preview.rate))}/hr`}
+                label={preview.breakdown ?? `${preview.hours} hr × ${inr2(num(preview.rate))}/hr`}
                 value={inr2(num(preview.taxable))}
                 muted={waive}
               />

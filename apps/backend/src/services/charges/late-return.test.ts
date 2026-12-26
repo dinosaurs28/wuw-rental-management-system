@@ -10,7 +10,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Decimal from "decimal.js";
 import { DateTime } from "luxon";
-import { calculateLateReturnCharge, type LateReturnPolicy } from "./late-return.service.js";
+import { calculateLateReturnCharge, lateReturnLabel, serializeLateReturn, type LateReturnPolicy } from "./late-return.service.js";
+import { latePackagePrices, priceLateHours } from "./late-return-price.js";
+import { billedLatePolicy } from "../booking/operation-adjustment.js";
 import { ExtraTimeModule } from "./modules/extra-time.module.js";
 import { DurationCalculatorService as DurationCalculator } from "../pricing/duration-calculator.service.js";
 import type { ChargeContext } from "../../types/charge-engine.types.js";
@@ -138,4 +140,68 @@ test("DurationCalculator.calculateExtraHours: whole hours after its 15-min grace
   assert.equal(DurationCalculator.calculateExtraHours(due, at(75)), 1);
   assert.equal(DurationCalculator.calculateExtraHours(due, at(105)), 1); // 1 h 30 min after grace
   assert.equal(DurationCalculator.calculateExtraHours(due, at(194)), 2); // 2 h 59 min after grace
+});
+
+// ── Package prices from 12 hours (client, Dec 2026) ──
+const card = (rate: number, p12: number | null, p24: number | null) => ({
+  extraHourRate: new Decimal(rate),
+  price12Hour: p12 == null ? null : new Decimal(p12),
+  price24Hour: p24 == null ? null : new Decimal(p24),
+});
+
+test("late hours: by the hour, the 12-hour price at 12, plus the hours after it", () => {
+  const swift = card(100, 1700, 2200);
+  const cost = (h: number) => priceLateHours(h, swift).amount.toNumber();
+  assert.equal(cost(1), 100);
+  assert.equal(cost(11), 1100);
+  assert.equal(cost(12), 1700);
+  assert.equal(cost(14), 1900);
+  assert.equal(cost(17), 2200);
+  assert.equal(cost(20), 2200); // never above the day
+  assert.equal(cost(24), 2200);
+  assert.equal(cost(27), 2500);
+  assert.equal(cost(36), 3900);
+  assert.equal(priceLateHours(14, swift).breakdown, "12 hours ₹1700.00 + 2 hr × ₹100.00/hr");
+  assert.equal(priceLateHours(38, swift).breakdown, "1 day × ₹2200.00 + 12 hours ₹1700.00 + 2 hr × ₹100.00/hr");
+});
+
+test("late hours: never above the package price, and a longer delay never costs less", () => {
+  const activa = card(100, 300, 400);
+  const cost = (h: number) => priceLateHours(h, activa).amount.toNumber();
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 14, 23, 24, 25, 54].map(cost), [100, 200, 300, 300, 300, 300, 400, 400, 400, 400, 500, 1100]);
+  assert.equal(priceLateHours(5, activa).breakdown, "5 hr at the 12-hour price ₹300.00");
+  for (const c of [activa, card(100, 1700, 2200), card(300, 3000, 4000), card(100, null, 400), card(100, 300, null)]) {
+    let last = 0;
+    for (let h = 1; h <= 100; h++) {
+      const amount = priceLateHours(h, c).amount.toNumber();
+      assert.ok(amount >= last, `${h} h`);
+      last = amount;
+    }
+  }
+});
+
+test("late hours: no package prices, or a ₹0 rate, is plain hours × rate", () => {
+  assert.equal(priceLateHours(30, card(100, null, null)).amount.toNumber(), 3000);
+  assert.equal(priceLateHours(30, card(0, 300, 400)).amount.toNumber(), 0);
+  assert.deepEqual(latePackagePrices({ totalRent12Hour: null, price12Hour: 0, price24Hour: 0 }), { price12Hour: null, price24Hour: null });
+  assert.equal(latePackagePrices({ totalRent12Hour: 350, price12Hour: 300 }).price12Hour!.toNumber(), 350);
+});
+
+test("late return: the bill, its label and the waived amount use the package prices", () => {
+  const p = policy({ price12Hour: new Decimal(1700), price24Hour: new Decimal(2200) });
+  const c = calculateLateReturnCharge(DUE, after(14 * 60 + 30), p);
+  assert.equal(c.amount.toFixed(2), "1900.00");
+  assert.match(lateReturnLabel(c), /^Late return 14 hr: 12 hours ₹1700\.00 \+ 2 hr × ₹100\.00\/hr \(due /);
+  assert.match(lateReturnLabel(calculateLateReturnCharge(DUE, after(120), p)), /^Late return: 2 hr × ₹100\.00\/hr \(due /);
+  assert.equal(calculateLateReturnCharge(DUE, after(720), p, { waive: true }).waivedAmount.toFixed(2), "1700.00");
+});
+
+test("late return: editing a bill keeps the pricing it was made with", () => {
+  const live = policy({ price12Hour: new Decimal(300), price24Hour: new Decimal(400) });
+  // Billed before package prices counted: still hours × rate
+  const old = billedLatePolicy(live, { rate: "100.00" });
+  assert.equal(calculateLateReturnCharge(DUE, after(840), old).amount.toFixed(2), "1400.00");
+  // Billed with them: the recorded prices, not today's
+  const billed = serializeLateReturn(calculateLateReturnCharge(DUE, after(840), policy({ price12Hour: new Decimal(1700), price24Hour: new Decimal(2200) })));
+  assert.equal(calculateLateReturnCharge(DUE, after(840), billedLatePolicy(live, billed)).amount.toFixed(2), "1900.00");
 });

@@ -526,6 +526,9 @@ export const ComputeReturnSession = async (req: Request, res: Response) => {
             graceApplied: late.graceApplied,
             hours: late.hours,
             rate: late.rate?.toFixed(2) ?? null,
+            price12Hour: late.price12Hour?.toFixed(2) ?? null,
+            price24Hour: late.price24Hour?.toFixed(2) ?? null,
+            breakdown: late.breakdown,
           },
         });
       }

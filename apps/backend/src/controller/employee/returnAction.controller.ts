@@ -597,6 +597,10 @@ export const CompleteReturn = async (req: Request, res: Response) => {
             returnedAt: late.returnedAt.toISOString(),
             lateMinutes: late.lateMinutes,
             graceApplied: late.graceApplied,
+            // What it was priced with, for a later edit
+            price12Hour: late.price12Hour?.toFixed(2) ?? null,
+            price24Hour: late.price24Hour?.toFixed(2) ?? null,
+            breakdown: late.breakdown,
           },
         });
       } else {

@@ -281,6 +281,8 @@ export interface LatePolicyFields {
   graceType: string;
   graceMinutes: number;
   extraHourRate: Decimal | null;
+  price12Hour?: Decimal | null;
+  price24Hour?: Decimal | null;
 }
 
 /**
@@ -292,6 +294,8 @@ export function billedLatePolicy<P extends LatePolicyFields>(
   live: P,
   billed: {
     rate?: string | number | null;
+    price12Hour?: string | number | null;
+    price24Hour?: string | number | null;
     graceMinutes?: number | null;
     graceType?: string | null;
     gracePolicyEnabled?: boolean | null;
@@ -301,7 +305,12 @@ export function billedLatePolicy<P extends LatePolicyFields>(
   if (!billed) return live;
   return {
     ...live,
-    ...(billed.rate != null && { extraHourRate: new Decimal(String(billed.rate)) }),
+    // A bill that recorded a rate but no package prices was billed hours × rate (before Dec 2026)
+    ...(billed.rate != null && {
+      extraHourRate: new Decimal(String(billed.rate)),
+      price12Hour: billed.price12Hour != null ? new Decimal(String(billed.price12Hour)) : null,
+      price24Hour: billed.price24Hour != null ? new Decimal(String(billed.price24Hour)) : null,
+    }),
     ...(typeof billed.graceMinutes === "number" && { graceMinutes: billed.graceMinutes }),
     ...(typeof billed.graceType === "string" && { graceType: billed.graceType }),
     ...(typeof billed.gracePolicyEnabled === "boolean" && { gracePolicyEnabled: billed.gracePolicyEnabled }),

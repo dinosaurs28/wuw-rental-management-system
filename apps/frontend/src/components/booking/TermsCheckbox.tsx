@@ -55,8 +55,8 @@ const TERMS_CONTENT = (
     </p>
     <h3 className="font-semibold text-foreground">6. Late Returns</h3>
     <p>
-      Late returns will be charged at the standard daily rate pro-rated to the
-      number of hours the vehicle is returned late.
+      Late returns are charged per hour. From 12 hours late the vehicle's 12-hour
+      price applies plus the extra hours, and from 24 hours its daily price.
     </p>
     <h3 className="font-semibold text-foreground">7. Governing Law</h3>
     <p>

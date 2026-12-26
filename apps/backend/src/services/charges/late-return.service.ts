@@ -2,7 +2,8 @@
  * Late return — the automatic charge for a vehicle dropped after booking.endAt
  * without a formal extension.
  *
- *   charge = vehicle extraHourRate × floor(late minutes left after grace / 60)
+ *   charge = priceLateHours(floor(late minutes left after grace / 60)) — by the
+ *   hour, then the vehicle's 12-hour / 24-hour package prices (late-return-price.ts)
  *
  * Whole hours only, rounded DOWN (client, Oct 17 2026): 1 h 30 min → 1 hr,
  * 2 h 59 min → 2 hr, under an hour → nothing (status UNDER_ONE_HOUR).
@@ -29,6 +30,7 @@ import {
   type FrozenChargeConfig,
 } from "../../types/charge-engine.types.js";
 import type { TxClient } from "../payment/paymentSession.service.js";
+import { LATE_PRICING_SELECT, latePackagePrices, priceLateHours } from "./late-return-price.js";
 
 export interface LateReturnPolicy {
   extraTimeEnabled: boolean;
@@ -37,6 +39,9 @@ export interface LateReturnPolicy {
   graceMinutes: number;
   /** Per-hour rate of the booking's current vehicle; null when no pricing is configured. */
   extraHourRate: Decimal | null;
+  /** Its 12-hour / 24-hour package prices (GST-inclusive); null / absent = not set, or a bill from before they counted. */
+  price12Hour?: Decimal | null;
+  price24Hour?: Decimal | null;
 }
 
 /**
@@ -70,7 +75,11 @@ export interface LateReturnCharge {
   /** floor(chargeableMinutes / 60) — whole hours only */
   hours: number;
   rate: Decimal | null;
-  /** Pre-GST amount billed: rate × hours when CHARGED, else 0. */
+  price12Hour: Decimal | null;
+  price24Hour: Decimal | null;
+  /** How the hours were priced, e.g. "12 hours ₹300.00 + 2 hr × ₹100.00/hr"; null when no whole hour or no rate */
+  breakdown: string | null;
+  /** Amount billed (priceLateHours) when CHARGED, else 0. */
   amount: Decimal;
   /** Pre-GST amount staff waived (status WAIVED), else 0. */
   waivedAmount: Decimal;
@@ -118,7 +127,7 @@ export async function resolveLateReturnPolicy(bookingId: number, tx?: TxClient):
           vehicle: {
             select: {
               categoryId: true,
-              customPricing: { select: { enabled: true, extraHourRate: true } },
+              customPricing: { select: { enabled: true, ...LATE_PRICING_SELECT } },
             },
           },
         },
@@ -133,15 +142,20 @@ export async function resolveLateReturnPolicy(bookingId: number, tx?: TxClient):
     (frozen?.[key] ?? (live as Partial<FrozenChargeConfig> | null)?.[key] ?? DEFAULT_FROZEN_CHARGE_CONFIG[key]) as FrozenChargeConfig[K];
 
   let extraHourRate: Decimal | null = null;
+  let packages: ReturnType<typeof latePackagePrices> = { price12Hour: null, price24Hour: null };
   const vehicle = booking.items[0]?.vehicle;
   if (vehicle?.customPricing?.enabled) {
     extraHourRate = new Decimal(vehicle.customPricing.extraHourRate.toString());
+    packages = latePackagePrices(vehicle.customPricing);
   } else if (vehicle) {
     const defaults = await db.branchPricingDefaults.findUnique({
       where: { branchId_categoryId: { branchId: booking.branchId, categoryId: vehicle.categoryId } },
-      select: { extraHourRate: true },
+      select: LATE_PRICING_SELECT,
     });
-    if (defaults) extraHourRate = new Decimal(defaults.extraHourRate.toString());
+    if (defaults) {
+      extraHourRate = new Decimal(defaults.extraHourRate.toString());
+      packages = latePackagePrices(defaults);
+    }
   }
 
   return {
@@ -150,6 +164,7 @@ export async function resolveLateReturnPolicy(bookingId: number, tx?: TxClient):
     graceType: pick("graceType"),
     graceMinutes: Math.max(0, Number(pick("graceMinutes")) || 0),
     extraHourRate,
+    ...packages,
   };
 }
 
@@ -172,9 +187,14 @@ export function calculateLateReturnCharge(
   const chargeableMinutes = Math.max(0, lateMinutes - (graceApplied ? policy.graceMinutes : 0));
   // Whole hours only, rounded down: a part hour is never billed
   const hours = Math.floor(chargeableMinutes / 60);
-  const fullAmount = policy.extraHourRate
-    ? policy.extraHourRate.mul(hours).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-    : new Decimal(0);
+  const priced = policy.extraHourRate && hours > 0
+    ? priceLateHours(hours, {
+        extraHourRate: policy.extraHourRate,
+        price12Hour: policy.price12Hour,
+        price24Hour: policy.price24Hour,
+      })
+    : null;
+  const fullAmount = priced?.amount ?? new Decimal(0);
 
   let status: LateReturnStatus;
   if (lateMinutes === 0) status = "ON_TIME";
@@ -194,6 +214,9 @@ export function calculateLateReturnCharge(
     chargeableMinutes,
     hours,
     rate: policy.extraHourRate,
+    price12Hour: policy.price12Hour ?? null,
+    price24Hour: policy.price24Hour ?? null,
+    breakdown: priced?.breakdown ?? null,
     amount: status === "CHARGED" ? fullAmount : new Decimal(0),
     waivedAmount: status === "WAIVED" ? fullAmount : new Decimal(0),
     status,
@@ -203,7 +226,7 @@ export function calculateLateReturnCharge(
   };
 }
 
-/** Ledger / charge line label, e.g. "Late return: 3 hr × ₹100/hr (due 01 Oct, 06:05 pm)". */
+/** Ledger / charge line label, e.g. "Late return 14 hr: 12 hours ₹1100.00 + 2 hr × ₹100.00/hr (due 01 Oct, 06:05 pm)". */
 export function lateReturnLabel(charge: LateReturnCharge): string {
   const due = charge.dueAt.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -213,7 +236,9 @@ export function lateReturnLabel(charge: LateReturnCharge): string {
     minute: "2-digit",
     hour12: true,
   });
-  return `Late return: ${charge.hours} hr × ₹${(charge.rate ?? new Decimal(0)).toFixed(2)}/hr (due ${due})`;
+  const plain = `${charge.hours} hr × ₹${(charge.rate ?? new Decimal(0)).toFixed(2)}/hr`;
+  const how = charge.breakdown ?? plain;
+  return `Late return${how === plain ? "" : ` ${charge.hours} hr`}: ${how} (due ${due})`;
 }
 
 /** JSON shape sent to clients and stored in RETURN session metadata (Decimals as strings). */
@@ -235,6 +260,10 @@ export function serializeLateReturn(
     chargeableMinutes: charge.chargeableMinutes,
     hours: charge.hours,
     rate: charge.rate ? charge.rate.toFixed(2) : null,
+    // The package prices it was worked out with: a later edit bills by the same (billedLatePolicy)
+    price12Hour: charge.price12Hour ? charge.price12Hour.toFixed(2) : null,
+    price24Hour: charge.price24Hour ? charge.price24Hour.toFixed(2) : null,
+    breakdown: charge.breakdown,
     status: charge.status,
     taxable: charge.amount.toFixed(2),
     cgst: (gst?.cgst ?? new Decimal(0)).toFixed(2),

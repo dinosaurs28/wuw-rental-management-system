@@ -35,18 +35,24 @@ export const bookingSummarySchema = z
   );
 
 /**
- * Trip-type tags (Oct 20 2026): "Udupi/Manipal" and "Out of Udupi". The old tags
+ * Trip-type tags: "Within 20 km" (LOCAL) and "Beyond 20 km" (OUT_OF_UDUPI) of the
+ * branch — client, Dec 2026; shown as "Udupi/Manipal" / "Out of Udupi" before, and
+ * the stored values keep those names. The old tags
  * (Highway / Hill Station / Long Drive) are legacy: older app builds still send
- * them, and every one of them means a trip out of Udupi.
+ * them, and every one of them means a longer trip.
  */
 export const VEHICLE_USE_CASES = ["LOCAL", "OUT_OF_UDUPI"] as const;
 export type VehicleUseCaseValue = (typeof VEHICLE_USE_CASES)[number];
 export const vehicleUseCaseSchema = z.enum(VEHICLE_USE_CASES);
 
 export const VEHICLE_USE_CASE_LABELS: Record<VehicleUseCaseValue, string> = {
-  LOCAL: "Udupi/Manipal",
-  OUT_OF_UDUPI: "Out of Udupi",
+  LOCAL: "Within 20 km",
+  OUT_OF_UDUPI: "Beyond 20 km",
 };
+
+/** Shown wherever a customer picks the trip type (mirrored in mobile/lib/tripTypes.ts). */
+export const TRIP_RECOVERY_DISCLAIMER =
+  "Distance is measured from our branch. No vehicle recovery service is available beyond a 20 km radius of the branch.";
 
 /** Tags no longer offered; read (filters, saves, stored rows) as OUT_OF_UDUPI. */
 export const LEGACY_VEHICLE_USE_CASES = ["HIGHWAY", "HILL_STATION", "LONG_DRIVE"] as const;
@@ -184,7 +190,7 @@ export const createVehicleSchema = z.object({
     .optional()
     .default(false),
   // Trip-type tags. Multipart: single value => string, repeated => array, '' => [].
-  // Absent key => default [LOCAL] on create (every car can do Udupi/Manipal trips),
+  // Absent key => default [LOCAL] on create (every car can do trips within 20 km),
   // untouched on edit (partial()).
   useCases: useCasesFieldSchema.default(["LOCAL"]),
 });

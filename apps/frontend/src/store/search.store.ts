@@ -9,7 +9,7 @@ interface SearchState {
   categoryPublicId: string;
   /**
    * Where the customer will drive — required before vehicles are listed:
-   * "Udupi/Manipal" (LOCAL) or "Out of Udupi" (OUT_OF_UDUPI). Sent as
+   * "Within 20 km" (LOCAL) or "Beyond 20 km" (OUT_OF_UDUPI). Sent as
    * useCases=<tripType>. null = not chosen yet.
    */
   tripType: VehicleUseCase | null;

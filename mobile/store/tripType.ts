@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { VEHICLE_USE_CASES, type VehicleUseCase } from '../lib/tripTypes';
 
-// The trip type the customer searched with (client, Oct 2026): "Udupi/Manipal"
-// (LOCAL) or "Out of Udupi" (OUT_OF_UDUPI). Required before vehicles are
+// The trip type the customer searched with (client, Oct 2026): "Within 20 km"
+// (LOCAL) or "Beyond 20 km" (OUT_OF_UDUPI). Required before vehicles are
 // listed; kept for the app session so the search screen, its edit sheet and a
 // later "See all" reuse it. null = not chosen yet.
 

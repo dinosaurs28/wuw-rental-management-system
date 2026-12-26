@@ -56,6 +56,7 @@ import { inrExact, rentGstNoteLines, rentInclGstView, round2 } from '../../lib/g
 import StudioImage from '../../components/cars/StudioImage';
 import { BranchHoursLine, TimesNotice } from '../../components/booking/BranchHours';
 import { useBranchSchedule } from '../../hooks/useBranchSchedule';
+import { TRIP_RECOVERY_DISCLAIMER } from '../../lib/tripTypes';
 import { bookingTimesNotice, rangeHoursLine } from '../../lib/branchSchedule';
 import RazorpayPayOptions from '../../components/payments/RazorpayPayOptions';
 import UpiQrPayModal, { type UpiQrExit } from '../../components/payments/UpiQrPayModal';
@@ -903,6 +904,8 @@ export default function Checkout() {
             />
           ) : null}
           <TimesNotice notice={timesIssue} />
+          {/* Every trip type: no recovery beyond 20 km (client, Dec 2026) */}
+          <TimesNotice notice={{ tone: 'warn', text: TRIP_RECOVERY_DISCLAIMER }} />
         </View>
 
         {/* #1 — profile incomplete (e.g. no age): booking is refused until it is fixed */}

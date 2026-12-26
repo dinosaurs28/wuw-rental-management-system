@@ -4,7 +4,7 @@ import type { VehicleUseCaseValue } from "@repo/schemas";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-// Trip-type tags — "Udupi/Manipal" (LOCAL) and "Out of Udupi" (OUT_OF_UDUPI);
+// Trip-type tags — "Within 20 km" (LOCAL) and "Beyond 20 km" (OUT_OF_UDUPI);
 // the shared list and labels live in @repo/schemas
 export { VEHICLE_USE_CASES, VEHICLE_USE_CASE_LABELS } from "@repo/schemas";
 export type VehicleUseCase = VehicleUseCaseValue;

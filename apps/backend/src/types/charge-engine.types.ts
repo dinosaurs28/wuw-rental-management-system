@@ -50,6 +50,9 @@ export interface VehiclePricingSnapshot {
   fastagNumber: string | null;
   extraKmRate: Decimal;
   extraHourRate: Decimal;
+  /** 12-hour / 24-hour package prices a long late return is billed at (late-return-price.ts) */
+  price12Hour?: Decimal | null;
+  price24Hour?: Decimal | null;
   freeKmLimit: number;
 }
 

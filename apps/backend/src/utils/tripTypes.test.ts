@@ -1,6 +1,6 @@
 /**
- * Pure checks of the trip-type tags (Oct 20 2026): "Udupi/Manipal" (LOCAL) and
- * "Out of Udupi" (OUT_OF_UDUPI) replace Highway / Hill Station / Long Drive.
+ * Pure checks of the trip-type tags (Oct 20 2026): "Within 20 km" (LOCAL) and
+ * "Beyond 20 km" (OUT_OF_UDUPI) replace Highway / Hill Station / Long Drive.
  * Legacy tags from older app builds map to OUT_OF_UDUPI in filters, saves and
  * responses (packages/schemas/src/vehicle.schema.ts). No database.
  *   cd apps/backend && pnpm test
@@ -20,7 +20,7 @@ import {
 
 test("only the two new tags are offered, with the client's labels", () => {
   assert.deepEqual([...VEHICLE_USE_CASES], ["LOCAL", "OUT_OF_UDUPI"]);
-  assert.deepEqual(VEHICLE_USE_CASE_LABELS, { LOCAL: "Udupi/Manipal", OUT_OF_UDUPI: "Out of Udupi" });
+  assert.deepEqual(VEHICLE_USE_CASE_LABELS, { LOCAL: "Within 20 km", OUT_OF_UDUPI: "Beyond 20 km" });
 });
 
 test("normalizeUseCases: legacy tags become OUT_OF_UDUPI, deduped, unknown dropped, fixed order", () => {

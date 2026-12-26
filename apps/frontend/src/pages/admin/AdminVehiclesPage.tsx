@@ -105,7 +105,7 @@ export const AdminVehiclesPage = () => {
           Vehicles
         </h1>
         <p className="text-sm text-gray-600 mt-1">
-          Tag vehicles with trip types (Udupi/Manipal, Out of Udupi) so customers can filter by them, or transfer a vehicle to another branch.
+          Tag vehicles with trip types (Within 20 km, Beyond 20 km) so customers can filter by them, or transfer a vehicle to another branch.
         </p>
       </div>
 

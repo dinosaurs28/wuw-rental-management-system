@@ -1,3 +1,4 @@
+import { priceLateHours } from "../late-return-price.js";
 import Decimal from "decimal.js";
 import { DateTime } from "luxon";
 import type {
@@ -73,12 +74,12 @@ export class ExtraTimeModule implements ChargeModuleInterface {
       };
     }
 
-    const amount = extraHourRate.mul(extraHours);
+    const { amount, breakdown } = priceLateHours(extraHours, context.vehiclePricing);
 
     return {
       chargeType: "EXTRA_TIME",
       moduleKey: "extra_time",
-      label: `Extra Time (${extraHours} hr × ₹${extraHourRate.toFixed(2)}/hr)`,
+      label: `Extra Time (${breakdown})`,
       originalAmount: amount,
       finalAmount: amount,
       quantity: new Decimal(extraHours),

@@ -239,7 +239,7 @@ export const ManagerVehicleFormPage = () => {
       permitExpiry: "",
       pucExpiry: "",
       fitnessExpiry: "",
-      // Every car can do Udupi/Manipal trips; the manager adds Out of Udupi
+      // Every car can do trips within 20 km; the manager adds Beyond 20 km
       useCases: ["LOCAL"],
     },
   });
@@ -332,7 +332,7 @@ export const ManagerVehicleFormPage = () => {
             permitExpiry: docDateInput(vehicle.permitExpiry),
             pucExpiry: docDateInput(vehicle.pucExpiry),
             fitnessExpiry: docDateInput(vehicle.fitnessExpiry),
-            // Legacy Highway / Hill Station / Long Drive read as Out of Udupi
+            // Legacy Highway / Hill Station / Long Drive read as Beyond 20 km
             useCases: normalizeUseCases(vehicle.useCases),
           });
         } catch (error) {
