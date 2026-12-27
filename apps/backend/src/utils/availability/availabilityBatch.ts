@@ -13,13 +13,13 @@ import { prisma, BookingStatus, Prisma } from "@repo/database/client";
 import { redis } from "../../lib/redisconfig.js";
 import { getManualOutForRentalIds } from "./outForRental.js";
 import { findActingLocks, findBlockingLocks } from "./bookingLocks.js";
-import { BOOKING_TURNAROUND_MS, windowsConflictWithTurnaround } from "@repo/schemas";
+import { BOOKING_TURNAROUND_MS, MONTHLY_RENEWAL_BUFFER_MS, windowsConflictWithTurnaround } from "@repo/schemas";
 import {
   DROP_NOT_RECORDED_WHERE,
+  afterReturnMsFor,
   automaticGraceMinutes,
   bookingBlocksWindow,
   isListableStatus,
-  turnaroundMsFor,
 } from "./vehicleEligibility.js";
 
 /*
@@ -34,16 +34,18 @@ import {
 
 /**
  * How far around [start, end) to look for bookings whose turnaround may reach
- * it — the turnaround or the longest automatic grace, whichever is larger. A
- * superset only: bookingBlocksWindow decides.
+ * it — the turnaround, the longest automatic grace or a monthly rental's
+ * renewal buffer, whichever is larger. A superset only: bookingBlocksWindow
+ * decides.
  */
-const CANDIDATE_REACH_MS = 24 * 60 * 60 * 1000;
+const CANDIDATE_REACH_MS = Math.max(24 * 60 * 60 * 1000, MONTHLY_RENEWAL_BUFFER_MS);
 
 /** What bookingBlocksWindow reads off a booking (the grace keys included). */
 const BLOCKING_BOOKING_SELECT = {
   status: true,
   startAt: true,
   endAt: true,
+  rentalPeriodType: true,
   holdExpiresAt: true,
   requiresManagerConfirmation: true,
   returnedAt: true,
@@ -133,15 +135,15 @@ async function findBlockingItems(
 
 /**
  * When the car is free again after a blocking booking: its return plus the
- * turnaround (grace counted). Not used for an overdue rental — that car is
+ * turnaround (grace counted), or a monthly rental's renewal buffer. Not used for an overdue rental — that car is
  * free only once the drop is recorded.
  */
 function availableFromOf(
-  booking: { endAt: Date; frozenChargeConfig: Prisma.JsonValue | null; branch: { chargeConfig: Parameters<typeof automaticGraceMinutes>[1] } },
+  booking: { startAt: Date; endAt: Date; rentalPeriodType: string | null; frozenChargeConfig: Prisma.JsonValue | null; branch: { chargeConfig: Parameters<typeof automaticGraceMinutes>[1] } },
   turnaroundMs: number,
 ): Date {
   const grace = automaticGraceMinutes(booking.frozenChargeConfig, booking.branch.chargeConfig);
-  return new Date(booking.endAt.getTime() + turnaroundMsFor(grace, turnaroundMs));
+  return new Date(booking.endAt.getTime() + afterReturnMsFor(booking, grace, turnaroundMs));
 }
 
 /**

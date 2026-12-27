@@ -20,7 +20,7 @@ import { VehicleStatus, BookingStatus, Prisma } from "@repo/database/client";
 import { DateTime } from "luxon";
 import { SYSTEM_TIMEZONE } from "../../services/timezone/timezone.service.js";
 import { DEFAULT_FROZEN_CHARGE_CONFIG, type FrozenChargeConfig } from "../../types/charge-engine.types.js";
-import { BOOKING_TURNAROUND_MS, windowsConflictWithTurnaround } from "@repo/schemas";
+import { BOOKING_TURNAROUND_MS, MONTHLY_RENEWAL_BUFFER_MS, isMonthlyRental, windowsConflictWithTurnaround } from "@repo/schemas";
 
 /** Statuses a listed (and bookable) car may have. */
 export const LISTABLE_STATUSES: VehicleStatus[] = [VehicleStatus.AVAILABLE, VehicleStatus.OUT_FOR_RENTAL];
@@ -158,6 +158,20 @@ export function turnaroundMsFor(graceMinutes: number | null | undefined, baseMs:
 }
 
 /**
+ * How long a booking keeps its car after its return: the turnaround
+ * (turnaroundMsFor), or MONTHLY_RENEWAL_BUFFER_HOURS for a monthly rental, whose
+ * customer may still renew around the due date.
+ */
+export function afterReturnMsFor(
+  b: { rentalPeriodType?: string | null; startAt: Date; endAt: Date },
+  graceMinutes: number | null | undefined,
+  baseMs: number = BOOKING_TURNAROUND_MS,
+): number {
+  const t = turnaroundMsFor(graceMinutes, baseMs);
+  return isMonthlyRental(b) ? Math.max(t, MONTHLY_RENEWAL_BUFFER_MS) : t;
+}
+
+/**
  * Fleet has recorded the drop and only the branch manager's confirmation is
  * left (legacy drop "send to manager": the booking stays PICKED_UP with
  * requiresManagerConfirmation, and the drop stamps returnedAt in the same
@@ -189,6 +203,8 @@ export const DROP_NOT_RECORDED_WHERE = {
  *  - PICKED_UP: the car is out until its return plus T, and for every window
  *    once the return is overdue — until fleet records the drop (isDropRecorded),
  *    after which it blocks nothing.
+ * After the return a monthly rental keeps the longer renewal buffer instead of
+ * T (afterReturnMsFor).
  * Other statuses (RETURNED, CANCELLED, HOLD_EXPIRED) never block.
  */
 export function bookingBlocksWindow(
@@ -196,6 +212,7 @@ export function bookingBlocksWindow(
     status: string;
     startAt: Date;
     endAt: Date;
+    rentalPeriodType?: string | null;
     holdExpiresAt?: Date | null;
     requiresManagerConfirmation?: boolean | null;
     returnedAt?: Date | null;
@@ -207,16 +224,17 @@ export function bookingBlocksWindow(
   turnaroundMs: number = BOOKING_TURNAROUND_MS,
 ): boolean {
   const t = turnaroundMsFor(graceMinutes, turnaroundMs);
+  const after = afterReturnMsFor(b, graceMinutes, turnaroundMs);
   if (b.status === BookingStatus.PICKED_UP) {
     if (isDropRecorded(b)) return false;
     if (b.endAt.getTime() <= now.getTime()) return true;
-    return start.getTime() < b.endAt.getTime() + t;
+    return start.getTime() < b.endAt.getTime() + after;
   }
   const live =
     b.status === BookingStatus.CONFIRMED ||
     (b.status === BookingStatus.HOLD && !!b.holdExpiresAt && b.holdExpiresAt.getTime() > now.getTime());
   if (!live) return false;
-  return windowsConflictWithTurnaround(b.startAt.getTime(), b.endAt.getTime(), start.getTime(), end.getTime(), t);
+  return windowsConflictWithTurnaround(b.startAt.getTime(), b.endAt.getTime(), start.getTime(), end.getTime(), t, after);
 }
 
 // ── Registration numbers ──────────────────────────────────────────────────────

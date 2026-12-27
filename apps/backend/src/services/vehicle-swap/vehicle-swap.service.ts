@@ -1622,12 +1622,14 @@ export class VehicleSwapService {
           paymentTransactionId: true,
         },
       });
-      const isOpen =
-        extension?.extensionStatus === ExtensionStatus.PENDING_PAYMENT ||
-        extension?.extensionStatus === ExtensionStatus.PAYMENT_COLLECTED;
+      // Paid and waiting for the branch manager's confirmation (PAYMENT_COLLECTED)
+      // doesn't stop a swap: the commit already moved booking.endAt to the
+      // extended end, so the replacement is checked until then, and confirming
+      // or rejecting the payment only touches the dates and money, never the car.
+      const isOpen = extension?.extensionStatus === ExtensionStatus.PENDING_PAYMENT;
       // A quote that was never committed holds no vehicle slot and no money
       const isUncommittedQuote =
-        extension?.extensionStatus === ExtensionStatus.PENDING_PAYMENT &&
+        isOpen &&
         extension.resolutionType === null &&
         extension.gatewayTransactionId === null &&
         extension.paymentTransactionId === null;
@@ -1635,9 +1637,7 @@ export class VehicleSwapService {
         throw new VehicleSwapError(
           StatusCode.CONFLICT,
           "EXTENSION_PENDING",
-          extension.extensionStatus === ExtensionStatus.PAYMENT_COLLECTED
-            ? "This booking's extension payment is waiting for the branch manager's confirmation. Swap the vehicle after it is confirmed."
-            : "This booking has an extension waiting for payment. Collect or cancel the extension before swapping the vehicle.",
+          "This booking has an extension waiting for payment. Collect or cancel the extension before swapping the vehicle.",
           {
             pendingExtensionPublicId: extension.publicId,
             pendingExtensionStatus: extension.extensionStatus,

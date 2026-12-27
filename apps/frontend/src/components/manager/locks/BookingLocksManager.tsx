@@ -109,21 +109,43 @@ const lockEndLabel = (startAt: string, endAt: string) =>
 
 const LEAD_TEXT = `${LOCK_LEAD_DAYS} day${LOCK_LEAD_DAYS === 1 ? "" : "s"} before`;
 
-/** The lock's "Applies to" cell. */
-function appliesTo(lock: BookingLock): { text: string; title?: string } {
-  if (lock.scope === "VEHICLES") {
-    return {
-      text: plural(lock.vehicles.length, "vehicle"),
-      title: lock.vehicles.map((v) => `${v.regNo} · ${v.make} ${v.model}`).join("\n"),
-    };
-  }
-  if (lock.scope === "GROUPS") {
-    return {
-      text: plural(lock.groups.length, "vehicle group"),
-      title: lock.groups.map((g) => `${g.make} ${g.model}${g.categoryName ? ` (${g.categoryName})` : ""}`).join("\n"),
-    };
-  }
-  return { text: "Whole branch" };
+/** Vehicles / groups shown before "Show all". */
+const LOCKED_SHOWN = 6;
+
+/** What a lock covers, by name: every locked vehicle's number and model, or the locked groups. */
+function LockedItems({ lock }: { lock: BookingLock }) {
+  const [showAll, setShowAll] = useState(false);
+  if (lock.scope === "BRANCH") return <span className="font-medium text-zinc-900">Whole branch (every vehicle)</span>;
+  const items =
+    lock.scope === "VEHICLES"
+      ? lock.vehicles.map((v) => ({ key: String(v.id), name: v.regNo, detail: `${v.make} ${v.model}` }))
+      : lock.groups.map((g) => ({
+          key: g.key,
+          name: `${g.make} ${g.model}`,
+          detail: g.categoryName ? `${g.categoryName} · all of them` : "all of them",
+        }));
+  const shown = showAll ? items : items.slice(0, LOCKED_SHOWN);
+  return (
+    <div className="space-y-1">
+      <ul className="space-y-1">
+        {shown.map((item) => (
+          <li key={item.key} className="text-sm">
+            <span className="font-semibold text-zinc-900">{item.name}</span>{" "}
+            <span className="text-zinc-600">{item.detail}</span>
+          </li>
+        ))}
+      </ul>
+      {items.length > LOCKED_SHOWN && (
+        <button
+          type="button"
+          className="text-xs font-medium text-orange-700 hover:underline"
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll ? "Show fewer" : `Show all ${items.length}`}
+        </button>
+      )}
+    </div>
+  );
 }
 
 // ── Dialog ────────────────────────────────────────────────────────────────────
@@ -422,7 +444,18 @@ function LockDialog({
                     ))
                   )}
                 </div>
-                <p className="text-xs text-zinc-500">{plural(form.vehicleIds.length, "vehicle")} picked</p>
+                <p className="text-xs text-zinc-500">
+                  {plural(form.vehicleIds.length, "vehicle")} picked
+                  {form.vehicleIds.length > 0 && (
+                    <span className="font-medium text-zinc-900">
+                      {": "}
+                      {options.vehicles
+                        .filter((v) => form.vehicleIds.includes(v.id))
+                        .map((v) => `${v.regNo} (${v.make} ${v.model})`)
+                        .join(", ")}
+                    </span>
+                  )}
+                </p>
               </div>
             )}
 
@@ -596,7 +629,7 @@ export function BookingLocksManager({ portal }: { portal: BookingLockPortal }) {
             <TableRow>
               <TableHead>Window (IST)</TableHead>
               <TableHead>Reason</TableHead>
-              <TableHead>Applies to</TableHead>
+              <TableHead>Locked vehicles</TableHead>
               <TableHead>Who</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created by</TableHead>
@@ -625,7 +658,6 @@ export function BookingLocksManager({ portal }: { portal: BookingLockPortal }) {
             ) : (
               locks.map((lock) => {
                 const status = STATUS_STYLE[lock.status];
-                const scope = appliesTo(lock);
                 return (
                   <TableRow key={lock.publicId}>
                     <TableCell className="whitespace-nowrap text-zinc-800">
@@ -635,9 +667,9 @@ export function BookingLocksManager({ portal }: { portal: BookingLockPortal }) {
                         Hidden from {hiddenFromLabel(lock.startAt, lock.hiddenFrom)}
                       </span>
                     </TableCell>
-                    <TableCell className="max-w-[240px] font-medium text-zinc-900">{lock.reason}</TableCell>
-                    <TableCell className="max-w-[200px] truncate text-zinc-700" title={scope.title}>
-                      {scope.text}
+                    <TableCell className="max-w-[240px] whitespace-normal font-medium text-zinc-900">{lock.reason}</TableCell>
+                    <TableCell className="min-w-[200px] whitespace-normal align-top">
+                      <LockedItems lock={lock} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-zinc-600">
                       {lock.customersOnly ? "Customers only" : "Everyone"}
@@ -690,6 +722,7 @@ export function BookingLocksManager({ portal }: { portal: BookingLockPortal }) {
               {cancelling?.reason}. The cars can be booked for this window again straight away.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {cancelling && <LockedItems key={cancelling.publicId} lock={cancelling} />}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={cancel.isPending}>Keep it</AlertDialogCancel>
             <AlertDialogAction

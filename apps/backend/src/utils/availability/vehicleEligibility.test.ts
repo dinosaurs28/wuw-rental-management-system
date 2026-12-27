@@ -22,7 +22,7 @@ import {
   turnaroundMsFor,
   vehicleHiddenReasons,
 } from "./vehicleEligibility.js";
-import { BOOKING_TURNAROUND_HOURS, BOOKING_TURNAROUND_MS, windowsConflictWithTurnaround } from "@repo/schemas";
+import { BOOKING_TURNAROUND_HOURS, BOOKING_TURNAROUND_MS, MONTHLY_RENEWAL_BUFFER_HOURS, isMonthlyRental, windowsConflictWithTurnaround } from "@repo/schemas";
 import { VEHICLE_NOT_READY, VEHICLE_STILL_OUT, pickupRefusalFor } from "./outForRental.js";
 
 const ist = (iso: string) => new Date(`${iso}+05:30`);
@@ -281,3 +281,30 @@ test("pickupRefusalFor: only a car that is here and AVAILABLE is handed over", (
   assert.equal(pickupRefusalFor({ ...car, status: "OUT_FOR_RENTAL", heldByThisBooking: true }), null);
 });
 
+test("bookingBlocksWindow: a monthly rental keeps the car for the renewal buffer after its due date", () => {
+  assert.equal(MONTHLY_RENEWAL_BUFFER_HOURS, 48);
+  const now = ist("2026-12-20T10:00:00");
+  const monthly = {
+    status: "PICKED_UP",
+    rentalPeriodType: "MONTHLY",
+    startAt: ist("2026-11-26T19:30:00"),
+    endAt: ist("2026-12-26T19:30:00"),
+  };
+  const block = (b: Parameters<typeof bookingBlocksWindow>[0], s: string, e: string) =>
+    bookingBlocksWindow(b, ist(s), ist(e), now, null);
+  assert.equal(block(monthly, "2026-12-26T22:30:00", "2026-12-27T22:30:00"), true, "3 h after the due time: still kept");
+  assert.equal(block(monthly, "2026-12-28T19:29:00", "2026-12-29T19:00:00"), true, "a minute short of the buffer");
+  assert.equal(block(monthly, "2026-12-28T19:30:00", "2026-12-29T19:30:00"), false, "after the buffer");
+  // Upcoming monthly booking: longer only after its return, still 3 h before its pickup
+  const upcoming = { ...monthly, status: "CONFIRMED", startAt: ist("2026-12-24T10:00:00"), endAt: ist("2027-01-23T10:00:00") };
+  assert.equal(block(upcoming, "2026-12-22T10:00:00", "2026-12-24T07:00:00"), false, "ends 3 h before its pickup");
+  assert.equal(block(upcoming, "2027-01-24T10:00:00", "2027-01-25T10:00:00"), true, "the day after it is due");
+  // A 30-day rental stored as MULTI_DAY counts; a shorter one keeps the 3 h
+  assert.equal(block({ ...monthly, rentalPeriodType: "MULTI_DAY" }, "2026-12-27T10:00:00", "2026-12-28T10:00:00"), true);
+  const week = { ...monthly, rentalPeriodType: "MULTI_DAY", startAt: ist("2026-12-19T19:30:00") };
+  assert.equal(isMonthlyRental(week), false);
+  assert.equal(block(week, "2026-12-26T22:30:00", "2026-12-27T22:30:00"), false);
+  // Dropped: free at once
+  const dropped = { ...monthly, requiresManagerConfirmation: true, returnedAt: ist("2026-12-20T09:00:00") };
+  assert.equal(block(dropped, "2026-12-20T11:00:00", "2026-12-21T11:00:00"), false);
+});

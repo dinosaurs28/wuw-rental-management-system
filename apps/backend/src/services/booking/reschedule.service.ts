@@ -53,6 +53,7 @@ import {
   MONTHLY_MIN_DAYS,
   BOOKING_TURNAROUND_HOURS,
   BOOKING_TURNAROUND_MS,
+  MONTHLY_RENEWAL_BUFFER_MS,
   bookingWindowEnd,
   HALF_DAY_PACKAGE_HOURS,
 } from "@repo/schemas";
@@ -104,6 +105,7 @@ import { findLocksCovering } from "../../utils/availability/bookingLocks.js";
 import {
   DROP_NOT_RECORDED_WHERE,
   automaticGraceMinutes,
+  afterReturnMsFor,
   bookingBlocksWindow,
   turnaroundMsFor,
 } from "../../utils/availability/vehicleEligibility.js";
@@ -126,7 +128,7 @@ import { getBranchSpecialRules } from "../pricing/branch-special-rules.service.j
 type Db = Prisma.TransactionClient | typeof prisma;
 
 /** How far around a window to look for bookings whose turnaround may reach it (superset; bookingBlocksWindow decides). */
-const RESCHEDULE_CANDIDATE_REACH_MS = 24 * 60 * 60 * 1000;
+const RESCHEDULE_CANDIDATE_REACH_MS = Math.max(24 * 60 * 60 * 1000, MONTHLY_RENEWAL_BUFFER_MS);
 export type RescheduleActorRole = "STAFF" | "MANAGER";
 
 const MINUTE_MS = 60 * 1000;
@@ -518,6 +520,7 @@ async function findBookingConflicts(
           status: true,
           startAt: true,
           endAt: true,
+          rentalPeriodType: true,
           holdExpiresAt: true,
           requiresManagerConfirmation: true,
           returnedAt: true,
@@ -543,7 +546,7 @@ async function findBookingConflicts(
         startAt: r.booking.startAt,
         endAt: r.booking.endAt,
         blockedFrom: new Date(r.booking.startAt.getTime() - t),
-        blockedUntil: overdue ? null : new Date(r.booking.endAt.getTime() + t),
+        blockedUntil: overdue ? null : new Date(r.booking.endAt.getTime() + afterReturnMsFor(r.booking, grace)),
       },
     ];
   });
