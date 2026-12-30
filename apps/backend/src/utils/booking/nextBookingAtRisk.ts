@@ -21,6 +21,11 @@ import { DROP_NOT_RECORDED_WHERE, isDropRecorded } from "../availability/vehicle
  */
 
 export const AT_RISK_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** The alert repeats this often until the booking is swapped or the car is back (client, Dec 30 2026). */
+export const AT_RISK_REPEAT_SECONDS = 3 * 60 * 60;
+/** No repeats from 11 PM to 7 AM IST; a pair's first alert is sent at any hour. */
+const REPEAT_FROM_HOUR = 7;
+const REPEAT_UNTIL_HOUR = 23;
 /** Redis dedupe TTL: long enough to outlive any realistic overdue spell. */
 export const AT_RISK_DEDUPE_TTL_SECONDS = 14 * 24 * 60 * 60;
 
@@ -94,7 +99,7 @@ export function findAtRiskPairs<O extends AtRiskOverdueRental, N extends AtRiskN
 }
 
 /**
- * One alert per pair. endAt and startAt are part of the key: an extension or a
+ * One first alert per pair, then repeats (atRiskRepeatKey). endAt and startAt are part of the key: an extension or a
  * moved booking makes a new pair, alerted again only if it is still at risk.
  */
 export function atRiskDedupeKey(pair: {
@@ -102,6 +107,17 @@ export function atRiskDedupeKey(pair: {
   next: { publicId: string; startAt: Date };
 }): string {
   return `at-risk:${pair.overdue.publicId}:${pair.overdue.endAt.toISOString()}:${pair.next.publicId}:${pair.next.startAt.toISOString()}`;
+}
+
+/** Repeats are held overnight (IST). */
+export function isRepeatHour(now: Date): boolean {
+  const hour = DateTime.fromJSDate(now).setZone(SYSTEM_TIMEZONE).hour;
+  return hour >= REPEAT_FROM_HOUR && hour < REPEAT_UNTIL_HOUR;
+}
+
+/** Notification key of a repeat: its own per AT_RISK_REPEAT_SECONDS slot (the first alert uses the plain key). */
+export function atRiskRepeatKey(pairKey: string, now: Date): string {
+  return `${pairKey}:repeat:${Math.floor(now.getTime() / (AT_RISK_REPEAT_SECONDS * 1000))}`;
 }
 
 /** "28 Nov 2:38 PM" in IST. */

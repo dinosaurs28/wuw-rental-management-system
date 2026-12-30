@@ -165,8 +165,8 @@ test("blocker reasons read like the staff screens", () => {
     reason: "Booked 18 Oct 2026, 10:00 AM – 19 Oct 2026, 10:00 AM (free again from 19 Oct 2026, 1:00 PM)",
   });
   assert.equal(
-    blockerExclusion({ code: "ON_RENT", endAt: at("2026-10-17T04:30:00Z"), availableFrom: at("2026-10-17T07:30:00Z") }).reason,
-    "Out on another rental until 17 Oct 2026, 10:00 AM (available from 17 Oct 2026, 1:00 PM)",
+    blockerExclusion({ code: "ON_RENT", endAt: at("2026-10-17T04:30:00Z") }).reason,
+    "Out on another rental until 17 Oct 2026, 10:00 AM — free once its drop is recorded",
   );
   assert.equal(blockerExclusion({ code: "OVERDUE_RENTAL", endAt: at("2026-10-15T04:30:00Z") }).code, "STILL_OUT");
   assert.match(blockerExclusion({ code: "ON_HOLD" }).reason, /^Checkout in progress/);
@@ -239,12 +239,12 @@ test("window: handed over now, a booking starting later is checked from now", ()
   assert.equal(swapAvailabilityWindow({ ...booking, status: "PICKED_UP" }, NOW).handoverNow, true);
 });
 
-test("window: a rental due back before the booked start blocks the counter swap, not the advance one", () => {
+test("window: a rental due back before the booked start blocks the counter swap and the advance one", () => {
   const booking = { status: "CONFIRMED", startAt: at("2026-10-16T14:30:00Z"), endAt: at("2026-10-17T14:30:00Z") };
   // Another customer's scooter, picked up yesterday, due back in 2 h
   const rental = { status: "PICKED_UP", startAt: at("2026-10-15T08:00:00Z"), endAt: at("2026-10-16T08:00:00Z") };
   const advance = swapAvailabilityWindow(booking, NOW);
-  assert.equal(bookingBlocksWindow(rental, advance.start, advance.end, NOW, null, advance.turnaroundMs), false);
+  assert.equal(bookingBlocksWindow(rental, advance.start, advance.end, NOW, null, advance.turnaroundMs), true);
   const counter = swapAvailabilityWindow(booking, NOW, { handoverNow: true });
   assert.equal(bookingBlocksWindow(rental, counter.start, counter.end, NOW, null, counter.turnaroundMs), true);
 });

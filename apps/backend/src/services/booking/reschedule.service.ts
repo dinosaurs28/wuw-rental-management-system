@@ -106,7 +106,7 @@ import {
   DROP_NOT_RECORDED_WHERE,
   automaticGraceMinutes,
   afterReturnMsFor,
-  bookingBlocksWindow,
+  bookingOverlapsWindow,
   turnaroundMsFor,
 } from "../../utils/availability/vehicleEligibility.js";
 import { invalidateGroupListingCache, invalidateVehicleAvailability } from "../../utils/cache/vehicleCacheKeys.js";
@@ -127,7 +127,7 @@ import { getBranchSpecialRules } from "../pricing/branch-special-rules.service.j
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** How far around a window to look for bookings whose turnaround may reach it (superset; bookingBlocksWindow decides). */
+/** How far around a window to look for bookings whose turnaround may reach it (superset; bookingOverlapsWindow decides). */
 const RESCHEDULE_CANDIDATE_REACH_MS = Math.max(24 * 60 * 60 * 1000, MONTHLY_RENEWAL_BUFFER_MS);
 export type RescheduleActorRole = "STAFF" | "MANAGER";
 
@@ -482,7 +482,7 @@ interface VehicleConflict {
 
 /**
  * Other bookings on these vehicles that keep them from [start, end) by the
- * booking rule (bookingBlocksWindow): CONFIRMED and unexpired HOLD with the
+ * booking rule (bookingOverlapsWindow): CONFIRMED and unexpired HOLD with the
  * 3 h turnaround either side, PICKED_UP until its return plus the turnaround —
  * for every window once overdue, until fleet records the drop.
  */
@@ -534,7 +534,7 @@ async function findBookingConflicts(
   });
   return rows.flatMap((r) => {
     const grace = automaticGraceMinutes(r.booking.frozenChargeConfig, r.booking.branch.chargeConfig);
-    if (!bookingBlocksWindow(r.booking, start, end, now, grace)) return [];
+    if (!bookingOverlapsWindow(r.booking, start, end, now, grace)) return [];
     const t = turnaroundMsFor(grace);
     const overdue = r.booking.status === BookingStatus.PICKED_UP && r.booking.endAt.getTime() <= now.getTime();
     return [

@@ -9,6 +9,8 @@ import {
   AT_RISK_WINDOW_MS,
   atRiskDedupeKey,
   atRiskMessage,
+  atRiskRepeatKey,
+  isRepeatHour,
   atRiskTimeLabel,
   findAtRiskPairs,
   isNextBookingInWindow,
@@ -127,6 +129,18 @@ test("dedupe key changes when endAt (extension) or the next start moves", () => 
   assert.notEqual(k, atRiskDedupeKey({ overdue: { ...o, endAt: at(-HOUR) }, next: n }), "extension");
   assert.notEqual(k, atRiskDedupeKey({ overdue: o, next: { ...n, startAt: at(6 * HOUR) } }), "moved");
   assert.ok(k.startsWith("at-risk:OVERDUE00001:"));
+});
+
+test("repeats: a new key every 3 h, held from 11 PM to 7 AM IST", () => {
+  const t = new Date("2026-12-30T06:00:00.000Z");
+  const later = (h: number) => new Date(t.getTime() + h * HOUR);
+  assert.equal(atRiskRepeatKey("k", t), atRiskRepeatKey("k", later(2.9)));
+  assert.notEqual(atRiskRepeatKey("k", t), atRiskRepeatKey("k", later(3)));
+  assert.notEqual(atRiskRepeatKey("k", t), "k", "never the first alert's key");
+  assert.equal(isRepeatHour(new Date("2026-12-30T07:00:00+05:30")), true);
+  assert.equal(isRepeatHour(new Date("2026-12-30T22:59:00+05:30")), true);
+  assert.equal(isRepeatHour(new Date("2026-12-30T23:00:00+05:30")), false);
+  assert.equal(isRepeatHour(new Date("2026-12-30T06:59:00+05:30")), false);
 });
 
 test("message: IST times, the real Baleno case", () => {

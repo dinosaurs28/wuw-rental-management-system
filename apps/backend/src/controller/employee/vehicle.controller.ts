@@ -797,7 +797,7 @@ function unavailableReasonMessage(r: UnavailableReason): string {
     case "OVERDUE_RENTAL":
       return `Not back from a rental (was due ${displayIst(r.endAt)})`;
     case "ON_RENT":
-      return `On rent until ${displayIst(r.endAt)} · Available from ${displayIst(r.availableFrom)}`;
+      return `On rent until ${displayIst(r.endAt)} · Can be booked once it is returned`;
     case "BOOKED":
       return `Booked ${displayIst(r.startAt)} – ${displayIst(r.endAt)} (${BOOKING_TURNAROUND_HOURS} h turnaround either side)`;
     case "ON_HOLD":

@@ -5,8 +5,11 @@ import { loadAtRiskPairs, type LoadedAtRiskPair } from "../services/booking/next
 import { isLiveReturnSession } from "../services/booking/overdue-returns.service.js";
 import {
   AT_RISK_DEDUPE_TTL_SECONDS,
+  AT_RISK_REPEAT_SECONDS,
   atRiskDedupeKey,
   atRiskMessage,
+  atRiskRepeatKey,
+  isRepeatHour,
 } from "../utils/booking/nextBookingAtRisk.js";
 
 /*
@@ -18,9 +21,10 @@ import {
  * arrange a swap before the next customer arrives. Rule:
  * utils/booking/nextBookingAtRisk.ts.
  *
- * Once per (overdue booking + its endAt, next booking + its startAt) pair:
- * Redis SET NX with a TTL claims the pair, so restarts and several processes
- * don't repeat it; the notification's (userId, dedupeKey) unique key is the
+ * First alert once per (overdue booking + its endAt, next booking + its
+ * startAt) pair, then again every 3 h (7 AM – 11 PM IST) while the pair is still
+ * at risk (client, Dec 30 2026: one alert was missed). Redis SET NX with a TTL
+ * claims each send, so restarts and several processes don't double it; the notification's (userId, dedupeKey) unique key is the
  * second guard. An extension or a moved booking makes a new pair, alerted
  * again only while it is still at risk.
  *
@@ -39,9 +43,9 @@ let running = false;
 const STAFF_AND_MANAGER: Role[] = [Role.STAFF, Role.MANAGER];
 
 /** Claims the pair in Redis. true = this process should send; Redis down = rely on the DB unique key. */
-async function claim(key: string): Promise<boolean> {
+async function claim(key: string, ttlSeconds: number): Promise<boolean> {
   try {
-    const ok = await redis.set(`${REDIS_PREFIX}${key}`, "1", "EX", AT_RISK_DEDUPE_TTL_SECONDS, "NX");
+    const ok = await redis.set(`${REDIS_PREFIX}${key}`, "1", "EX", ttlSeconds, "NX");
     return ok === "OK";
   } catch (err) {
     console.warn("[NextBookingAtRisk] Redis claim failed, falling back to the notification unique key:", err);
@@ -57,7 +61,7 @@ async function release(key: string): Promise<void> {
   }
 }
 
-async function sendPair(pair: LoadedAtRiskPair, now: Date): Promise<number> {
+async function sendPair(pair: LoadedAtRiskPair, now: Date, dedupeKey: string): Promise<number> {
   const vehicle = pair.overdue.vehicles.find((v) => v.id === pair.vehicleId) ?? pair.overdue.vehicles[0];
   const message = atRiskMessage({
     regNo: vehicle?.regNo,
@@ -82,7 +86,7 @@ async function sendPair(pair: LoadedAtRiskPair, now: Date): Promise<number> {
       entity: "Booking",
       entityPublicId: pair.overdue.publicId,
     },
-    dedupeKey: atRiskDedupeKey(pair),
+    dedupeKey,
     ...message,
   });
 }
@@ -101,24 +105,34 @@ export async function runNextBookingAtRiskScan(
     result.atRisk = pairs.length;
     for (const pair of pairs) {
       const key = atRiskDedupeKey(pair);
+      const repeatKey = `${key}:repeat`;
+      const claimed: string[] = [];
       try {
-        if (!(await claim(key))) {
+        const first = await claim(key, AT_RISK_DEDUPE_TTL_SECONDS);
+        if (first) claimed.push(key);
+        // The first alert starts the 3 h wait; a repeat waits for it and for the day
+        if (!first && !isRepeatHour(now)) {
           result.skipped++;
           continue;
         }
-        const created = await sendPair(pair, now);
+        if (await claim(repeatKey, AT_RISK_REPEAT_SECONDS)) claimed.push(repeatKey);
+        else if (!first) {
+          result.skipped++;
+          continue;
+        }
+        const created = await sendPair(pair, now, first ? key : atRiskRepeatKey(key, now));
         if (created > 0) {
           result.notified++;
         } else {
           // Nothing written (no recipients yet, already in the DB, or a failure
           // notify() logged): drop the claim so a later tick can try again —
           // the DB unique key keeps that from duplicating.
-          await release(key);
+          await Promise.all(claimed.map(release));
           result.skipped++;
         }
       } catch (err) {
         result.failed++;
-        await release(key);
+        await Promise.all(claimed.map(release));
         console.error(`[NextBookingAtRisk] Failed for ${pair.overdue.publicId} → ${pair.next.publicId}:`, err);
       }
     }

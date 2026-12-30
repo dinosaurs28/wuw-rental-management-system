@@ -205,7 +205,7 @@ export function blockerExclusion(r: UnavailableReason): SwapExclusion {
     case "ON_RENT":
       return {
         code: "STILL_OUT",
-        reason: `Out on another rental until ${formatSwapIst(r.endAt)} (available from ${formatSwapIst(r.availableFrom)})`,
+        reason: `Out on another rental until ${formatSwapIst(r.endAt)} — free once its drop is recorded`,
       };
     case "BOOKED":
       return {

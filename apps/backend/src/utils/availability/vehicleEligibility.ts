@@ -6,11 +6,10 @@
  * A car is listable when it is not removed, its status is AVAILABLE or
  * OUT_FOR_RENTAL, and its insurance is valid through the end of its expiry day
  * (Asia/Kolkata). OUT_FOR_RENTAL is listable because a car out on a rental is
- * part of the fleet: the PICKED_UP booking blocks the dates it is out for
- * (availabilityBatch), so it shows for windows from its return plus the 3 h
- * turnaround (bookingBlocksWindow). A car set OUT_FOR_RENTAL by hand (no
- * booking behind it) or overdue on its rental stays unbookable for every window
- * (getUnavailableVehicleIds) — the overdue one until fleet records its drop.
+ * part of the fleet, but it can't be booked for any dates until fleet records
+ * its drop (bookingBlocksWindow, client Dec 30 2026: cars were booked before
+ * they were back at the house). Nor can one set OUT_FOR_RENTAL by hand (no
+ * booking behind it) (getUnavailableVehicleIds).
  *
  * MAINTENANCE, INACTIVE and MANAGER_REPORTED (drop damage awaiting review) stay
  * hidden for all dates.
@@ -195,6 +194,22 @@ export const DROP_NOT_RECORDED_WHERE = {
 } satisfies Prisma.BookingWhereInput;
 
 /**
+ * Whether a booking keeps its car from a NEW booking (or a swap onto it) for
+ * [start, end). A car out with a customer (PICKED_UP, drop not recorded) takes
+ * no booking for any dates, however far ahead (client, Dec 30 2026); the rest
+ * is bookingOverlapsWindow.
+ */
+export function bookingBlocksWindow(...args: Parameters<typeof bookingOverlapsWindow>): boolean {
+  const [b] = args;
+  if (b.status === BookingStatus.PICKED_UP) return !isDropRecorded(b);
+  return bookingOverlapsWindow(...args);
+}
+
+/**
+ * Whether a booking's dates conflict with a booking ALREADY made on the same
+ * car being moved to the window (reschedule): its car may be out now and due
+ * back in time. New bookings use the stricter bookingBlocksWindow.
+ *
  * Whether a booking keeps its car from the window [start, end), with the
  * turnaround T = turnaroundMsFor(graceMinutes, turnaroundMs) on both sides:
  *  - CONFIRMED, or a HOLD not yet expired (a checkout in progress): the window
@@ -207,7 +222,7 @@ export const DROP_NOT_RECORDED_WHERE = {
  * T (afterReturnMsFor).
  * Other statuses (RETURNED, CANCELLED, HOLD_EXPIRED) never block.
  */
-export function bookingBlocksWindow(
+export function bookingOverlapsWindow(
   b: {
     status: string;
     startAt: Date;

@@ -25,7 +25,7 @@ import {
 /*
  * Bookings that block a vehicle: CONFIRMED and PICKED_UP (bookingBlocksWindow),
  * each with the 3 h turnaround (BOOKING_TURNAROUND_HOURS) either side; a
- * PICKED_UP one stops blocking once fleet records the drop (isDropRecorded).
+ * PICKED_UP one blocks every window until fleet records the drop (isDropRecorded).
  * HOLD rows are left out of the listing checks intentionally — HOLD bookings
  * may expire and should not stop listings from showing the vehicle (checkouts
  * in progress show as Redis holds, with the same turnaround); booking creation
@@ -59,8 +59,7 @@ const BLOCKING_BOOKING_SELECT = {
  * Booking items that MAY keep a vehicle from [start, end): CONFIRMED bookings
  * (and with `includeHoldRows` unexpired HOLDs) within reach of it once the
  * turnaround is counted, and every PICKED_UP one whose drop isn't recorded
- * (the car is out now — until its return plus the turnaround, or for good once
- * overdue). A superset only: the rows are decided by bookingBlocksWindow
+ * (the car is out now, so no window is free). A superset only: the rows are decided by bookingBlocksWindow
  * (findBlockingItems).
  */
 function blockingCandidateItemWhere(
@@ -135,8 +134,8 @@ async function findBlockingItems(
 
 /**
  * When the car is free again after a blocking booking: its return plus the
- * turnaround (grace counted), or a monthly rental's renewal buffer. Not used for an overdue rental — that car is
- * free only once the drop is recorded.
+ * turnaround (grace counted), or a monthly rental's renewal buffer. Not used for a car out on a rental — it is free only
+ * once the drop is recorded.
  */
 function availableFromOf(
   booking: { startAt: Date; endAt: Date; rentalPeriodType: string | null; frozenChargeConfig: Prisma.JsonValue | null; branch: { chargeConfig: Parameters<typeof automaticGraceMinutes>[1] } },
@@ -378,8 +377,8 @@ export async function getUnavailableVehicleIds(
 
 /**
  * Of `vehicleIds`, the ones a listing without dates leaves out: set
- * OUT_FOR_RENTAL by hand or out on an overdue rental (no window is free for
- * them), or under a booking lock acting now — its lead day or the lock itself
+ * OUT_FOR_RENTAL by hand or out on a rental (no window is free for them until
+ * the drop is recorded), or under a booking lock acting now — its lead day or the lock itself
  * (findActingLocks; customers-only locks don't count with `options.forStaff`).
  * The dated check above blocks them too.
  */
@@ -389,20 +388,20 @@ export async function getBlockedForAnyWindowIds(
   options: { forStaff?: boolean } = {},
 ): Promise<Set<number>> {
   if (vehicleIds.length === 0) return new Set();
-  const [manual, overdue, locked] = await Promise.all([
+  const [manual, out, locked] = await Promise.all([
     getManualOutForRentalIds(vehicleIds),
     prisma.bookingItem.findMany({
       where: {
         vehicleId: { in: vehicleIds },
-        // Overdue and the drop not recorded yet (isDropRecorded)
-        booking: { status: BookingStatus.PICKED_UP, endAt: { lte: now }, ...DROP_NOT_RECORDED_WHERE },
+        // Out: the drop isn't recorded yet (isDropRecorded)
+        booking: { status: BookingStatus.PICKED_UP, ...DROP_NOT_RECORDED_WHERE },
       },
       select: { vehicleId: true },
     }),
     findActingLocks(vehicleIds, now, { forStaff: options.forStaff }),
   ]);
   const blocked = new Set<number>(manual);
-  for (const item of overdue) blocked.add(item.vehicleId);
+  for (const item of out) blocked.add(item.vehicleId);
   for (const id of locked.keys()) blocked.add(id);
   return blocked;
 }
@@ -412,8 +411,8 @@ export type UnavailableReason =
   | { code: "MANUAL_OUT_FOR_RENTAL" }
   /** Picked up and past its return time (blocks every window). */
   | { code: "OVERDUE_RENTAL"; endAt: Date }
-  /** Out on a rental that, with the turnaround, overlaps the window. */
-  | { code: "ON_RENT"; endAt: Date; availableFrom: Date }
+  /** Out on a rental (blocks every window until the drop is recorded). */
+  | { code: "ON_RENT"; endAt: Date }
   /** A confirmed booking, with the turnaround, overlaps the window. */
   | { code: "BOOKED"; startAt: Date; endAt: Date; availableFrom: Date }
   /**
@@ -508,7 +507,7 @@ export async function explainUnavailableVehicles(
         vehicleId,
         booking.endAt <= now
           ? { code: "OVERDUE_RENTAL", endAt: booking.endAt }
-          : { code: "ON_RENT", endAt: booking.endAt, availableFrom: availableFromOf(booking, turnaroundMs) },
+          : { code: "ON_RENT", endAt: booking.endAt },
       );
     } else if (booking.status === BookingStatus.HOLD) {
       offer(vehicleId, { code: "ON_HOLD" });

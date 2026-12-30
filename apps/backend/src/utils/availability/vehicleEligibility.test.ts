@@ -11,6 +11,7 @@ import {
   LISTABLE_STATUSES,
   automaticGraceMinutes,
   bookingBlocksWindow,
+  bookingOverlapsWindow,
   insuranceValidFrom,
   isDropRecorded,
   isInsuranceValid,
@@ -181,11 +182,11 @@ test("bookingBlocksWindow: live HOLD rows keep the turnaround; expired ones and 
   }
 });
 
-test("bookingBlocksWindow: a car out on a rental is busy until its return + max(3 h, grace)", () => {
+test("bookingOverlapsWindow: a car out on a rental is busy until its return + max(3 h, grace)", () => {
   const now = ist("2026-10-15T09:00:00");
   const out = { status: "PICKED_UP", startAt: ist("2026-10-14T10:00:00"), endAt: ist("2026-10-15T10:00:00") };
   const block = (s: string, grace: number | null) =>
-    bookingBlocksWindow(out, ist(s), ist("2026-10-16T18:00:00"), now, grace);
+    bookingOverlapsWindow(out, ist(s), ist("2026-10-16T18:00:00"), now, grace);
   assert.equal(block("2026-10-15T10:00:00", null), true, "a pickup at the return time is inside the turnaround");
   assert.equal(block("2026-10-15T12:59:00", 30), true);
   assert.equal(block("2026-10-15T13:00:00", null), false, "from 3 h after the return");
@@ -194,7 +195,20 @@ test("bookingBlocksWindow: a car out on a rental is busy until its return + max(
   assert.equal(block("2026-10-15T08:00:00", 0), true, "overlaps the rental");
   // Picked up early: busy now whatever its scheduled start
   const early = { ...out, startAt: ist("2026-10-16T08:00:00"), endAt: ist("2026-10-17T08:00:00") };
-  assert.equal(bookingBlocksWindow(early, ist("2026-10-15T12:00:00"), ist("2026-10-15T20:00:00"), now, 0), true);
+  assert.equal(bookingOverlapsWindow(early, ist("2026-10-15T12:00:00"), ist("2026-10-15T20:00:00"), now, 0), true);
+});
+
+test("bookingBlocksWindow: a car out on a rental can't be booked for any dates until its drop is recorded", () => {
+  const now = ist("2026-12-30T01:38:00");
+  // The KA 03 AM 3006 case: due 9 AM, booked for noon while still out, came back 1:50 PM
+  const out = { status: "PICKED_UP", startAt: ist("2026-12-27T09:00:00"), endAt: ist("2026-12-30T09:00:00") };
+  assert.equal(bookingBlocksWindow(out, ist("2026-12-30T12:00:00"), ist("2026-12-30T22:00:00"), now, null), true);
+  assert.equal(bookingBlocksWindow(out, ist("2027-01-20T12:00:00"), ist("2027-01-21T12:00:00"), now, null), true, "weeks ahead");
+  const dropped = { ...out, requiresManagerConfirmation: true, returnedAt: ist("2026-12-30T01:00:00") };
+  assert.equal(bookingBlocksWindow(dropped, ist("2026-12-30T12:00:00"), ist("2026-12-30T22:00:00"), now, null), false);
+  // Not picked up yet: still only its own dates
+  const confirmed = { ...out, status: "CONFIRMED", startAt: ist("2027-01-02T09:00:00"), endAt: ist("2027-01-03T09:00:00") };
+  assert.equal(bookingBlocksWindow(confirmed, ist("2026-12-30T12:00:00"), ist("2026-12-31T12:00:00"), now, null), false);
 });
 
 test("bookingBlocksWindow: an overdue rental blocks every window until the drop is recorded", () => {
@@ -281,7 +295,7 @@ test("pickupRefusalFor: only a car that is here and AVAILABLE is handed over", (
   assert.equal(pickupRefusalFor({ ...car, status: "OUT_FOR_RENTAL", heldByThisBooking: true }), null);
 });
 
-test("bookingBlocksWindow: a monthly rental keeps the car for the renewal buffer after its due date", () => {
+test("bookingOverlapsWindow: a monthly rental keeps the car for the renewal buffer after its due date", () => {
   assert.equal(MONTHLY_RENEWAL_BUFFER_HOURS, 48);
   const now = ist("2026-12-20T10:00:00");
   const monthly = {
@@ -290,8 +304,8 @@ test("bookingBlocksWindow: a monthly rental keeps the car for the renewal buffer
     startAt: ist("2026-11-26T19:30:00"),
     endAt: ist("2026-12-26T19:30:00"),
   };
-  const block = (b: Parameters<typeof bookingBlocksWindow>[0], s: string, e: string) =>
-    bookingBlocksWindow(b, ist(s), ist(e), now, null);
+  const block = (b: Parameters<typeof bookingOverlapsWindow>[0], s: string, e: string) =>
+    bookingOverlapsWindow(b, ist(s), ist(e), now, null);
   assert.equal(block(monthly, "2026-12-26T22:30:00", "2026-12-27T22:30:00"), true, "3 h after the due time: still kept");
   assert.equal(block(monthly, "2026-12-28T19:29:00", "2026-12-29T19:00:00"), true, "a minute short of the buffer");
   assert.equal(block(monthly, "2026-12-28T19:30:00", "2026-12-29T19:30:00"), false, "after the buffer");
