@@ -5,6 +5,7 @@ import { TimezoneService } from "../../services/timezone/timezone.service.js";
 import {
   parseBookingListType,
   bookingTypeWhere,
+  monthlyReturnsWhere,
   bookingListTypeOf,
   INVALID_BOOKING_TYPE,
 } from "../../utils/booking/bookingTypeFilter.js";
@@ -27,7 +28,7 @@ import {
 // Return queue. The day is the IST business day (a return due 00:00–05:29 IST
 // belongs to that day, not the previous UTC one). `?type=DAILY|MONTHLY` splits
 // it into tabs (#17): Daily keeps the per-day scope, Monthly lists every
-// PICKED_UP monthly booking whatever the date. No cache — a returned booking
+// PICKED_UP monthly booking, and any of 30 days or more, whatever the date. No cache — a returned booking
 // must leave the queue on the next fetch.
 // `?includeCompleted=1` (client item 1, new clients only) adds the day's done
 // returns in `completed`; the waiting list and counts then leave out drops sent
@@ -96,7 +97,7 @@ export const returnController = async (req: Request, res: Response) => {
     const monthlyWhere = withFilters({
       branchId: branchId,
       status: BookingStatus.PICKED_UP,
-      ...bookingTypeWhere("MONTHLY"),
+      ...monthlyReturnsWhere(),
       ...pendingOnly,
     });
     const listWhere = type === "MONTHLY" ? monthlyWhere : type === "DAILY" ? dailyWhere : withFilters(dayWhere);

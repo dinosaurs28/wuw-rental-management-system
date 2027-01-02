@@ -1,4 +1,5 @@
 import { Prisma, RentalPeriodType } from "@repo/database/client";
+import { MONTHLY_MIN_DAYS } from "@repo/schemas";
 
 /**
  * Daily vs Monthly split for the Fleet and Branch Manager booking lists (#17).
@@ -49,6 +50,17 @@ export const bookingTypeWhere = (type: BookingListType | undefined): Prisma.Book
   }
   return {};
 };
+
+/**
+ * The Monthly tab of a RETURN list: the monthly bookings plus every rental of
+ * MONTHLY_MIN_DAYS (30) or more, whatever its type. The Daily tab is one day at
+ * a time and the app's date strip stops 13 days ahead, so a 30-day MULTI_DAY
+ * rental was on neither list until close to its due date (Bangalore, Jan 2
+ * 2027). Such a rental stays on Daily on its due date as well.
+ */
+export const monthlyReturnsWhere = (): Prisma.BookingWhereInput => ({
+  OR: [{ rentalPeriodType: RentalPeriodType.MONTHLY }, { days: { gte: MONTHLY_MIN_DAYS } }],
+});
 
 /**
  * The one "is this a monthly booking?" rule, shared by the Fleet queues, the

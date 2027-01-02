@@ -21,6 +21,7 @@ import type { Prisma } from "@repo/database/client";
 import {
   parseBookingListType,
   bookingTypeWhere,
+  monthlyReturnsWhere,
   bookingListTypeOf,
   INVALID_BOOKING_TYPE,
   type BookingListType,
@@ -58,7 +59,13 @@ const managerTabWheres = (
   search: Prisma.BookingWhereInput = {},
 ) => {
   const dailyWhere: Prisma.BookingWhereInput = { branchId, status, ...dateFilter, ...bookingTypeWhere("DAILY"), ...search };
-  const monthlyWhere: Prisma.BookingWhereInput = { branchId, status, ...bookingTypeWhere("MONTHLY"), ...search };
+  const monthlyWhere: Prisma.BookingWhereInput = { 
+    branchId,
+    status,
+    // On the road: rentals of 30 days or more are listed too (monthlyReturnsWhere)
+    ...(status === BookingStatus.PICKED_UP ? monthlyReturnsWhere() : bookingTypeWhere("MONTHLY")),
+    ...search,
+  };
   const listWhere: Prisma.BookingWhereInput =
     type === "MONTHLY" ? monthlyWhere : type === "DAILY" ? dailyWhere : { branchId, status, ...dateFilter, ...search };
   return { dailyWhere, monthlyWhere, listWhere };

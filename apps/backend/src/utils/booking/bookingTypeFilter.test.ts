@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {
   bookingListTypeOf,
   bookingTypeWhere,
+  monthlyReturnsWhere,
   isMonthlyBooking,
   parseBookingListType,
 } from "./bookingTypeFilter.js";
@@ -57,4 +58,8 @@ test("parseBookingListType", () => {
   assert.deepEqual(parseBookingListType(" Daily "), { ok: true, type: "DAILY" });
   assert.deepEqual(parseBookingListType("all"), { ok: true, type: undefined });
   assert.deepEqual(parseBookingListType("weekly"), { ok: false });
+});
+
+test("monthlyReturnsWhere: monthly bookings and any rental of 30 days or more", () => {
+  assert.deepEqual(monthlyReturnsWhere(), { OR: [{ rentalPeriodType: "MONTHLY" }, { days: { gte: 30 } }] });
 });
